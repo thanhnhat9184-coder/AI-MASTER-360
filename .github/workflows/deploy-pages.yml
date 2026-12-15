@@ -1,0 +1,42 @@
+# AI MASTER 360 - Triển khai tự động lên GitHub Pages (Miễn phí)
+# Mỗi lần cập nhật mã nguồn lên nhánh main, website tự động cập nhật
+# mà KHÔNG làm thay đổi địa chỉ website:
+# https://thanhnhat9184-coder.github.io/edu-ai-pro/
+
+name: Triển khai AI MASTER 360 lên GitHub Pages
+
+on:
+  push:
+    branches: ["main"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: "pages"
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Tải mã nguồn dự án
+        uses: actions/checkout@v4
+
+      - name: Cấu hình GitHub Pages
+        uses: actions/configure-pages@v5
+
+      - name: Đóng gói tệp tĩnh (HTML/CSS/JS thuần, không cần build)
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: '.'
+
+      - name: Xuất bản lên GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

@@ -1,0 +1,34 @@
+# EDU AI PRO - .gitignore
+# Bảo vệ tuyệt đối không đẩy tệp cấu hình riêng tư, khóa bí mật hoặc bản sao lưu cá nhân lên GitHub
+
+# 1. Cấu hình môi trường & khóa bí mật (nếu có tạo cục bộ)
+.env
+.env.*
+!.env.example
+js/config.js
+js/config.local.js
+*.secret
+*.key
+*.pem
+
+# 2. Tệp sao lưu dữ liệu cá nhân / LocalStorage JSON
+edu-ai-pro-backup-*.json
+*backup*.json
+*.bak
+
+# 3. Thư mục hệ điều hành & trình soạn thảo
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
+*.swp
+*.tmp
+*.log
+
+# 4. Thư mục build / phụ thuộc (nếu sau này mở rộng)
+node_modules/
+dist/
+build/
+__pycache__/
+*.pyc

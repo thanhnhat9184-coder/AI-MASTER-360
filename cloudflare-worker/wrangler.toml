@@ -1,0 +1,8 @@
+# AI MASTER 360 - Cấu hình Cloudflare Workers (Gói Miễn phí: 100.000 request/ngày)
+name = "ai-master-360-proxy"
+main = "ai-proxy-worker.js"
+compatibility_date = "2026-01-01"
+
+# TUYỆT ĐỐI KHÔNG ghi GEMINI_API_KEY vào tệp này!
+# Sau khi đăng nhập Cloudflare, chạy lệnh sau để nạp khóa bí mật an toàn:
+#   npx wrangler secret put GEMINI_API_KEY

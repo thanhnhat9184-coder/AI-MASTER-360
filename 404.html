@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AI MASTER 360 – Chuyển hướng về Trang chủ</title>
+  <style>
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: #FFF7ED;
+      color: #292524;
+      font-family: "Times New Roman", Times, serif;
+      padding: 20px;
+    }
+    .card {
+      max-width: 540px;
+      background: #FFFFFF;
+      border: 2px solid #F97316;
+      border-radius: 18px;
+      padding: 32px;
+      text-align: center;
+      box-shadow: 0 12px 28px rgba(194, 65, 12, 0.12);
+    }
+    h1 { color: #C2410C; margin-top: 0; font-size: 28px; }
+    p { font-size: 18px; line-height: 1.6; }
+    a.btn {
+      display: inline-block;
+      margin-top: 12px;
+      padding: 12px 24px;
+      background: linear-gradient(135deg, #C2410C, #EA580C);
+      color: #FFFFFF;
+      text-decoration: none;
+      border-radius: 12px;
+      font-weight: bold;
+      font-size: 18px;
+    }
+  </style>
+  <script>
+    // Preserve /edu-ai-pro/ subpath on GitHub Pages Project Site, or root / on User Site / Custom Domain
+    (function () {
+      var segs = window.location.pathname.split('/').filter(Boolean);
+      var base = (window.location.hostname.endsWith('github.io') && segs[0] === 'edu-ai-pro')
+        ? '/edu-ai-pro/'
+        : '/';
+      window.setTimeout(function () {
+        window.location.replace(base + '#trang-chu');
+      }, 1200);
+    })();
+  </script>
+</head>
+<body>
+  <div class="card">
+    <img src="./assets/images/logo.nhat.jpg" alt="Logo AI MASTER 360" style="width:78px;height:78px;border-radius:50%;object-fit:cover;border:3px solid #EA580C;margin-bottom:10px;" />
+    <h1>AI MASTER 360</h1>
+    <p>Đường dẫn bạn truy cập không tồn tại hoặc đã được chuyển sang điều hướng mới. Hệ thống đang tự động đưa bạn về Trang chủ...</p>
+    <a class="btn" href="./#trang-chu">Về Trang chủ AI MASTER 360</a>
+  </div>
+</body>
+</html>
