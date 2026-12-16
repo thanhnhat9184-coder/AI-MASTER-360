@@ -173,7 +173,7 @@ export function renderSchoolAdminPage(container, params = {}) {
         <form id="sa-tk-form" class="card-soft mb-3">
           <div class="grid-2">
             <div class="form-group"><label class="form-label">Tên nhiệm vụ</label><input type="text" id="st-title" class="form-control" required /></div>
-            <div class="form-group"><label class="form-label">Tổ / Bộ phận phụ trách</label><input type="text" id="st-dept" class="form-control" placeholder="VD: Tổ Toán – Tin / Văn phòng" required /></div>
+            <div class="form-group"><label class="form-label">Tổ / Bộ phận phụ trách</label><input type="text" id="st-dept" class="form-control" placeholder="VD: Tổ Mẫu giáo / Tổ Khối 1–5 / Tổ KHTN / Văn phòng" required /></div>
             <div class="form-group"><label class="form-label">Thời hạn</label><input type="date" id="st-due" class="form-control" required /></div>
             <div class="form-group"><label class="form-label">Mức độ ưu tiên</label><select id="st-pri" class="form-select"><option>Cao</option><option selected>Trung bình</option><option>Thường xuyên</option></select></div>
           </div>
@@ -255,7 +255,7 @@ export function renderSchoolAdminPage(container, params = {}) {
         <form id="sa-dp-form" class="card-soft mb-3">
           <div class="grid-3">
             <div class="form-group"><label class="form-label">Loại sổ</label><select id="dp-dir" class="form-select"><option>Văn bản đến</option><option>Văn bản đi</option></select></div>
-            <div class="form-group"><label class="form-label">Số, ký hiệu</label><input type="text" id="dp-code" class="form-control" placeholder="VD: 12/CV-THCS" required /></div>
+            <div class="form-group"><label class="form-label">Số, ký hiệu</label><input type="text" id="dp-code" class="form-control" placeholder="VD: 12/CV-MN, 15/KH-TH, 24/QĐ-THCS, 08/BC-THPT" required /></div>
             <div class="form-group"><label class="form-label">Cơ quan gửi / nhận</label><input type="text" id="dp-part" class="form-control" required /></div>
           </div>
           <div class="grid-2">

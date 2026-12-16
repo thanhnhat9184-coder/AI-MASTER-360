@@ -30,6 +30,7 @@ import { escapeHtml, showToast, copyToClipboard, formatCurrency } from '../utils
 import { iconSvg } from '../utils/icons.js';
 import { openQrModal } from '../utils/portalMedia.js';
 import { renderDomainAppSection, bindDomainAppSection } from '../components/domainAppHub.js';
+import { undoManager } from '../utils/undoManager.js';
 
 export function renderResourcesPage(container, params = {}) {
   let activeLevel = params.level ? normalizeLevelName(params.level) : 'Tất cả';
@@ -167,6 +168,14 @@ export function renderResourcesPage(container, params = {}) {
       Boolean(normQ)
     ].filter(Boolean).length;
 
+    const levelSearchHints = {
+      'Mầm non': 'Tìm kiếm giáo án Mầm non, chủ đề, STEAM, trò chơi, thơ truyện 3–6 tuổi...',
+      'Tiểu học': 'Tìm kiếm giáo án Tiểu học CV 2345, Toán, Tiếng Việt, phiếu học tập lớp 1–5...',
+      'THCS': 'Tìm kiếm giáo án THCS CV 5512, KHTN, Toán, Ngữ văn, đề kiểm tra 7991 lớp 6–9...',
+      'THPT': 'Tìm kiếm giáo án THPT, chuyên đề ôn thi tốt nghiệp, bồi dưỡng HSG lớp 10–12...'
+    };
+    const activeSearchPlaceholder = levelSearchHints[activeLevel] || 'Tìm kiếm giáo án, bài giảng, đề thi, trò chơi từ Mầm non đến THPT...';
+
     container.innerHTML = `
       <div class="container res-hub-page">
         <!-- HEADER CHUYÊN TRANG KHO HỌC LIỆU SỐ -->
@@ -247,7 +256,10 @@ export function renderResourcesPage(container, params = {}) {
                 </div>
                 <h3 style="margin:0;color:var(--orange-700);">${escapeHtml(selectedLevelObj.fullTitle || selectedLevelObj.name)} — Thư mục ${escapeHtml(selectedLevelObj.gradeLabel)} &amp; ${escapeHtml(selectedLevelObj.subjectLabel)}</h3>
               </div>
-              <button type="button" class="btn btn-primary btn-sm" id="res-upload-in-folder">${iconSvg('upload', 15)} + Tải lên vào thư mục này</button>
+              <div class="flex gap-2 flex-wrap">
+                <button type="button" class="btn btn-secondary btn-sm" id="res-folder-back-btn">← Quay lại 4 Cấp học</button>
+                <button type="button" class="btn btn-primary btn-sm" id="res-upload-in-folder">${iconSvg('upload', 15)} + Tải lên vào thư mục này</button>
+              </div>
             </div>
 
             <div class="mb-2">
@@ -393,7 +405,7 @@ export function renderResourcesPage(container, params = {}) {
             <section class="card mb-3" style="border:2px solid var(--border-orange);border-radius:18px;padding:16px;">
               <div class="flex flex-wrap gap-2 items-center mb-2">
                 <div class="search-input-wrap" style="flex:1;min-width:220px;">
-                  <input type="search" id="res-search" class="form-control" style="font-size:16.5px;padding:10px 14px;" value="${escapeHtml(searchQ)}" placeholder="Tìm kiếm giáo án, bài giảng, đề thi, trò chơi..." />
+                  <input type="search" id="res-search" class="form-control" style="font-size:16.5px;padding:10px 14px;" value="${escapeHtml(searchQ)}" placeholder="${escapeHtml(activeSearchPlaceholder)}" />
                 </div>
                 <select id="res-sort" class="form-select" style="width:180px;" aria-label="Sắp xếp học liệu">
                   <option value="newest" ${sortBy === 'newest' ? 'selected' : ''}>Sắp xếp: Mới nhất</option>
@@ -524,12 +536,14 @@ export function renderResourcesPage(container, params = {}) {
       });
     });
 
-    container.querySelector('#res-show-all-levels')?.addEventListener('click', () => {
+    const backToAllLevels = () => {
       activeLevel = 'Tất cả';
       activeGrade = 'Tất cả';
       activeSubject = 'Tất cả';
       render();
-    });
+    };
+    container.querySelector('#res-show-all-levels')?.addEventListener('click', backToAllLevels);
+    container.querySelector('#res-folder-back-btn')?.addEventListener('click', backToAllLevels);
 
     container.querySelectorAll('.res-grade-pill').forEach((b) => {
       b.addEventListener('click', () => { activeGrade = b.dataset.grade; render(); });
@@ -737,13 +751,18 @@ export function renderResourcesPage(container, params = {}) {
         b.addEventListener('click', async () => {
           const item = findRes(b.dataset.id);
           if (!item) return;
-          if (!confirm(`Bạn có chắc chắn muốn xóa vĩnh viễn học liệu "${item.title}"?`)) return;
-          for (const f of (item.files || [])) {
-            await resourceStorage.removeFile(f);
-          }
+          if (!confirm(`Bạn có chắc chắn muốn xóa học liệu "${item.title}"?`)) return;
+          const snapshot = JSON.parse(JSON.stringify(item));
           store.update((st) => { st.resources = st.resources.filter((x) => x.id !== item.id); });
           try { await supabaseService.adminDeleteResource(item.id); } catch { /* ignore */ }
-          showToast(`Đã xóa học liệu "${item.title}".`, 'info');
+          undoManager.push({
+            label: `Xóa học liệu "${snapshot.title}"`,
+            restore: async () => {
+              store.update((st) => { st.resources.unshift(snapshot); });
+              try { await supabaseService.adminUpsertResource(snapshot); } catch { /* ignore */ }
+            }
+          });
+          showToast(`Đã xóa học liệu "${item.title}". Bấm "↩ Hoàn tác" trên thanh đầu trang nếu muốn khôi phục!`, 'info', 4500);
           render();
         });
       });

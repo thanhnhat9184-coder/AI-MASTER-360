@@ -461,7 +461,7 @@ export function openResourceUploadModal({ editingResource = null, presetLevel = 
         </div>
 
         <div class="grid-3">
-          <div class="form-group"><label class="form-label">Tên bài học</label><input type="text" id="ru-lesson" class="form-control" value="${escapeHtml(editingResource?.lessonName || '')}" placeholder="VD: Bài 8: Tốc độ chuyển động" /></div>
+          <div class="form-group"><label class="form-label" id="ru-lesson-label">Tên bài học</label><input type="text" id="ru-lesson" class="form-control" value="${escapeHtml(editingResource?.lessonName || '')}" placeholder="VD: Bài 8: Tốc độ chuyển động" /></div>
           <div class="form-group"><label class="form-label">Tên tác giả</label><input type="text" id="ru-author" class="form-control" value="${escapeHtml(editingResource?.author || s.user?.name || 'AI MASTER 360')}" placeholder="Tên giáo viên / nhóm biên soạn" /></div>
           <div class="form-group"><label class="form-label">Nguồn học liệu</label><input type="text" id="ru-source" class="form-control" value="${escapeHtml(editingResource?.source || 'Biên soạn AI MASTER 360')}" placeholder="Tự biên soạn / Sưu tầm có nguồn..." /></div>
         </div>
@@ -590,8 +590,83 @@ export function openResourceUploadModal({ editingResource = null, presetLevel = 
       const replaceInput = root.querySelector('#ru-replace-file-input');
       let replacingIndex = -1;
 
-      // Cascading Level -> Grade/Age -> Subject
-      const populateCascade = (lvlName, keepGrade = '', keepSubject = '') => {
+      const LEVEL_HINTS = {
+        'Mầm non': {
+          title: 'VD: Giáo án Khám phá khoa học – Sự kỳ diệu của nước (Mẫu giáo 4–5 tuổi)',
+          topic: 'VD: Thế giới động vật, Gia đình, Bản thân, Thực vật, Nghề nghiệp...',
+          lessonLabel: 'Tên hoạt động / Đề tài',
+          lesson: 'VD: Khám phá sự kỳ diệu của nước / Thơ Mèo đi câu cá',
+          keywords: 'VD: mầm non, 4-5 tuổi, khám phá khoa học, steam mầm non, trò chơi...',
+          desc: 'VD: Giáo án hoạt động khám phá tích hợp STEAM cho trẻ Mầm non, kèm slide PPT và hình ảnh minh họa...',
+          detail: 'VD: Mục tiêu phát triển lĩnh vực GDMN, đồ dùng chuẩn bị của cô và trẻ, gợi ý tổ chức hoạt động...',
+          defaultBook: 'Chương trình Giáo dục Mầm non'
+        },
+        'Tiểu học': {
+          title: 'VD: Giáo án Toán 3 – Bảng nhân 6 (Công văn 2345 – Kết nối tri thức)',
+          topic: 'VD: Phép nhân và phép chia, Đọc hiểu Tiếng Việt, Tự nhiên và Xã hội...',
+          lessonLabel: 'Tên bài học',
+          lesson: 'VD: Bài 12: Bảng nhân 6, bảng chia 6',
+          keywords: 'VD: tiểu học, lớp 3, giáo án 2345, phiếu học tập, trò chơi ppt...',
+          desc: 'VD: Kế hoạch bài dạy chuẩn Công văn 2345 kèm phiếu học tập in A4 và trò chơi tương tác cho học sinh Tiểu học...',
+          detail: 'VD: Gợi ý tổ chức 4 hoạt động dạy học, phiếu bài tập phân hóa và lưu ý trình chiếu trên lớp...',
+          defaultBook: 'Kết nối tri thức với cuộc sống'
+        },
+        'THCS': {
+          title: 'VD: Giáo án KHTN 7 – Bài Tốc độ và đo tốc độ (Công văn 5512)',
+          topic: 'VD: Tốc độ, Hình học phẳng, Văn bản nghị luận, STEM THCS...',
+          lessonLabel: 'Tên bài học',
+          lesson: 'VD: Bài 8: Tốc độ chuyển động',
+          keywords: 'VD: thcs, giáo án 5512, khtn 7, đề kiểm tra 7991, ma trận đề...',
+          desc: 'VD: Kế hoạch bài dạy chuẩn Công văn 5512 / Đề kiểm tra chuẩn Công văn 7991 kèm ma trận, bảng đặc tả và đáp án...',
+          detail: 'VD: Cấu trúc 4 hoạt động (Khởi động – Hình thành – Luyện tập – Vận dụng), hướng dẫn chấm và phiếu nhóm...',
+          defaultBook: 'Kết nối tri thức với cuộc sống'
+        },
+        'THPT': {
+          title: 'VD: Chuyên đề Ôn thi Tốt nghiệp THPT Toán 12 – Ứng dụng đạo hàm',
+          topic: 'VD: Giải tích 12, Nghị luận xã hội, Ôn thi Tốt nghiệp THPT, Bồi dưỡng HSG...',
+          lessonLabel: 'Tên bài học / Chuyên đề',
+          lesson: 'VD: Bài 1: Tính đơn điệu và cực trị của hàm số',
+          keywords: 'VD: thpt, lớp 12, ôn thi tốt nghiệp, đề minh họa 7991, chuyên đề hsg...',
+          desc: 'VD: Chuyên đề bám sát cấu trúc thi tốt nghiệp THPT mới (Trắc nghiệm, Đúng/Sai, Trả lời ngắn) kèm lời giải chi tiết...',
+          detail: 'VD: Phân loại dạng bài trọng tâm, ma trận kiến thức, phiếu tự luyện và hướng dẫn giải nhanh...',
+          defaultBook: 'Kết nối tri thức với cuộc sống'
+        }
+      };
+
+      const applyLevelPlaceholders = (lvlName, isUserChange = false) => {
+        const h = LEVEL_HINTS[lvlName] || {
+          title: `VD: Học liệu chuyên đề ${lvlName} chuẩn chương trình hiện hành`,
+          topic: 'VD: Nhập chủ đề / chuyên đề phù hợp...',
+          lessonLabel: 'Tên bài học / Chuyên đề',
+          lesson: 'VD: Nhập tên bài học hoặc hoạt động cụ thể...',
+          keywords: `VD: ${lvlName.toLowerCase()}, giáo án, bài giảng, phiếu học tập, đề kiểm tra...`,
+          desc: `Tóm tắt nội dung nổi bật của học liệu dành cho cấp ${lvlName}...`,
+          detail: 'Gợi ý cách sử dụng trong tiết dạy, cấu trúc tệp đính kèm, yêu cầu thiết bị...',
+          defaultBook: 'Dùng chung nhiều bộ sách'
+        };
+        const titleEl = root.querySelector('#ru-title');
+        const topicEl = root.querySelector('#ru-topic');
+        const lessonLbl = root.querySelector('#ru-lesson-label');
+        const lessonEl = root.querySelector('#ru-lesson');
+        const kwEl = root.querySelector('#ru-keywords');
+        const descEl = root.querySelector('#ru-desc');
+        const detEl = root.querySelector('#ru-detail');
+        const bookSel = root.querySelector('#ru-book');
+        if (titleEl) titleEl.placeholder = h.title;
+        if (topicEl) topicEl.placeholder = h.topic;
+        if (lessonLbl) lessonLbl.textContent = h.lessonLabel;
+        if (lessonEl) lessonEl.placeholder = h.lesson;
+        if (kwEl) kwEl.placeholder = h.keywords;
+        if (descEl) descEl.placeholder = h.desc;
+        if (detEl) detEl.placeholder = h.detail;
+        if (bookSel && !editingResource && (isUserChange || lvlName === 'Mầm non')) {
+          const optExists = Array.from(bookSel.options).some((o) => o.value === h.defaultBook);
+          if (optExists) bookSel.value = h.defaultBook;
+        }
+      };
+
+      // Cascading Level -> Grade/Age -> Subject + Dynamic Level Placeholders
+      const populateCascade = (lvlName, keepGrade = '', keepSubject = '', isUserChange = false) => {
         const meta = getLevelMeta(taxonomy, lvlName);
         selectedLevelName = meta.name;
         if (gradeLbl) gradeLbl.textContent = meta.gradeLabel || 'Lớp học / Độ tuổi';
@@ -604,10 +679,11 @@ export function openResourceUploadModal({ editingResource = null, presetLevel = 
           coverDataUrl = meta.image;
           if (coverImg) coverImg.src = coverDataUrl;
         }
+        applyLevelPlaceholders(meta.name, isUserChange);
       };
 
-      populateCascade(selectedLevelName, editingResource?.grade || presetGrade, editingResource?.subject || presetSubject);
-      levelSel?.addEventListener('change', () => populateCascade(levelSel.value));
+      populateCascade(selectedLevelName, editingResource?.grade || presetGrade, editingResource?.subject || presetSubject, false);
+      levelSel?.addEventListener('change', () => populateCascade(levelSel.value, '', '', true));
 
       const applyCoverImageFile = (file) => {
         if (!file || !file.type.startsWith('image/')) return;

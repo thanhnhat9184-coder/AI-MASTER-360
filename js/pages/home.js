@@ -17,6 +17,9 @@ import { getPrimaryExternalLink, getItemVideoUrl, openQrModal, openVideoModal } 
 import { openUpgradeModal } from '../components/pricingModal.js';
 import { normalizeLevelName } from '../data/resourceTaxonomy.js';
 import { isAppLinkAdmin, openAdminAppLinkModal } from '../components/domainAppHub.js';
+import { openResourceUploadModal } from '../components/resourceModals.js';
+import { supabaseService } from '../services/supabaseClient.js';
+import { undoManager } from '../utils/undoManager.js';
 
 function renderLiveTrialSectionHtml(siteConfig, isAdmin = false, coverMode = true) {
   if (siteConfig.guestTrialConfig?.enabled === false) return '';
@@ -366,12 +369,12 @@ function renderCoverPortalHome(container, state, publishedCustomTools) {
               <a href="#kho-hoc-lieu?level=${encodeURIComponent('THPT')}" class="hero-level-pill">THPT <span class="hero-level-pill-count">${countLvlRes('THPT')}</span></a>
             </div>
 
-            <div class="hero-cta-row">
-              <a href="#sec-cover-hub" class="btn btn-primary">${iconSvg('external', 17)} Khám phá Kho Link &amp; QR</a>
-              <a href="#kho-hoc-lieu" class="btn btn-gold">${iconSvg('folder', 17)} Kho Học liệu Số</a>
+            <div class="hero-cta-row" style="gap:8px;">
+              <a href="#sec-cover-hub" class="btn btn-primary btn-sm">${iconSvg('external', 15)} Khám phá Kho Link &amp; QR</a>
+              <a href="#kho-hoc-lieu" class="btn btn-gold btn-sm">${iconSvg('folder', 15)} Kho Học liệu Số</a>
               ${isAdmin
-                ? `<button type="button" id="hero-admin-upload-app" class="btn btn-secondary" style="border-color:#C2410C;color:#C2410C;">${iconSvg('upload', 17)} + Tải Link App (Admin)</button>`
-                : `<a href="#cua-hang" class="btn btn-secondary">${iconSvg('award', 17)} Gói Năm / Vĩnh viễn</a>`}
+                ? `<button type="button" id="hero-admin-upload-app" class="btn btn-secondary btn-sm" style="border-color:#C2410C;color:#C2410C;">${iconSvg('upload', 15)} + Tải Link App (Admin)</button>`
+                : `<a href="#cua-hang" class="btn btn-secondary btn-sm">${iconSvg('award', 15)} Gói Năm / Vĩnh viễn</a>`}
             </div>
           </div>
 
@@ -418,7 +421,7 @@ function renderCoverPortalHome(container, state, publishedCustomTools) {
           <a href="#tien-ich-lop-hoc" class="btn btn-ghost btn-sm" style="color:var(--orange-700);font-weight:700;">Xem tất cả 21+ tiện ích →</a>
         </div>
         <div class="quick-dock-strip">
-          <a href="#tro-choi?game=wheel" class="quick-dock-item">
+          <a href="#tro-choi?game=vong-quay" class="quick-dock-item">
             <div class="quick-dock-ico">${iconSvg('gamepad', 20)}</div>
             <div><div class="quick-dock-title">Vòng quay gọi tên</div><div class="quick-dock-sub">Chiếu bảng 1 chạm</div></div>
           </a>
@@ -454,10 +457,10 @@ function renderCoverPortalHome(container, state, publishedCustomTools) {
               <h3 style="color:var(--orange-700);font-size:23px;margin:6px 0 4px;">Trò chơi Lớp học &amp; Soạn giảng Giáo dục số</h3>
               <p class="text-muted" style="margin:0;font-size:15.5px;">Chạy trực tiếp trên máy chiếu không cần cài đặt — hỗ trợ nhập danh sách lớp, câu hỏi, âm thanh ăn mừng và xuất giáo án GDPT 2018.</p>
               <div class="spotlight-mode-tags">
-                <a href="#tro-choi?game=wheel" class="spotlight-mode-chip">Vòng quay</a>
-                <a href="#tro-choi?game=duck-race" class="spotlight-mode-chip">Đua vịt</a>
-                <a href="#tro-choi?game=golden-bell" class="spotlight-mode-chip">Rung chuông vàng</a>
-                <a href="#tro-choi?game=crossword" class="spotlight-mode-chip">Ô chữ</a>
+                <a href="#tro-choi?game=vong-quay" class="spotlight-mode-chip">Vòng quay</a>
+                <a href="#tro-choi?game=dua-vit" class="spotlight-mode-chip">Đua vịt</a>
+                <a href="#tro-choi?game=rung-chuong-vang" class="spotlight-mode-chip">Rung chuông vàng</a>
+                <a href="#tro-choi?game=o-chu-bi-mat" class="spotlight-mode-chip">Ô chữ bí mật</a>
                 <a href="#giao-duc-so?tab=assistant" class="spotlight-mode-chip">Giáo án GDPT 2018</a>
                 <a href="#giao-duc-so?tab=exam" class="spotlight-mode-chip">Đề thi CV 7991</a>
               </div>
@@ -694,8 +697,74 @@ function renderCoverPortalHome(container, state, publishedCustomTools) {
       if (moreWrap) moreWrap.innerHTML = '';
     } else {
       const limit = showAllCoverItems ? list.length : 8;
-      gridEl.innerHTML = list.slice(0, limit).map(renderToolCard).join('');
+      gridEl.innerHTML = list.slice(0, limit).map((item) => {
+        const cardHtml = renderToolCard(item);
+        if (!isAdmin) return cardHtml;
+        return `
+          <div class="domain-app-card-wrap">
+            ${cardHtml}
+            <div class="domain-admin-strip">
+              <span style="font-size:12.5px;font-weight:700;color:#9A3412;">Admin:</span>
+              <button type="button" class="btn btn-ghost btn-sm ch-edit" data-id="${escapeHtml(item.id)}" data-res="${item.isResource ? '1' : '0'}">✏️ Sửa</button>
+              <button type="button" class="btn btn-danger btn-sm ch-del" data-id="${escapeHtml(item.id)}" data-res="${item.isResource ? '1' : '0'}">🗑️ Xóa</button>
+            </div>
+          </div>
+        `;
+      }).join('');
       bindToolCardEvents(gridEl, allCoverItems, renderCoverHub);
+
+      if (isAdmin) {
+        gridEl.querySelectorAll('.ch-edit').forEach((b) => {
+          b.addEventListener('click', () => {
+            const isRes = b.dataset.res === '1';
+            if (isRes) {
+              const rawR = (store.getState().resources || []).find((x) => x.id === b.dataset.id);
+              if (rawR) openResourceUploadModal({ editingResource: rawR, onSaved: () => renderHomePage(container) });
+            } else {
+              const rawT = (store.getState().customTools || []).find((x) => x.id === b.dataset.id);
+              if (rawT) openAdminAppLinkModal({ presetCategory: rawT.category || 'Giáo dục số', editingTool: rawT, onSaved: () => renderHomePage(container) });
+            }
+          });
+        });
+
+        gridEl.querySelectorAll('.ch-del').forEach((b) => {
+          b.addEventListener('click', async () => {
+            const isRes = b.dataset.res === '1';
+            if (isRes) {
+              const rawR = (store.getState().resources || []).find((x) => x.id === b.dataset.id);
+              if (!rawR || !confirm(`Xóa học liệu "${rawR.title}"?`)) return;
+              const snap = JSON.parse(JSON.stringify(rawR));
+              store.update((s) => { s.resources = (s.resources || []).filter((x) => x.id !== rawR.id); });
+              try { await supabaseService.adminDeleteResource(rawR.id); } catch { /* ignore */ }
+              undoManager.push({
+                label: `Xóa học liệu "${snap.title}"`,
+                restore: async () => {
+                  store.update((s) => { s.resources.unshift(snap); });
+                  try { await supabaseService.adminUpsertResource(snap); } catch { /* ignore */ }
+                }
+              });
+              showToast(`Đã xóa học liệu "${rawR.title}". Bấm "↩ Hoàn tác" nếu muốn khôi phục!`, 'info');
+              renderHomePage(container);
+            } else {
+              const rawT = (store.getState().customTools || []).find((x) => x.id === b.dataset.id);
+              if (!rawT || !confirm(`Xóa Link App "${rawT.name}"?`)) return;
+              const snap = JSON.parse(JSON.stringify(rawT));
+              store.update((s) => { s.customTools = (s.customTools || []).filter((x) => x.id !== rawT.id); });
+              try { await supabaseService.adminDeleteTool(rawT.id); } catch { /* ignore */ }
+              undoManager.push({
+                label: `Xóa Link App "${snap.name}"`,
+                restore: async () => {
+                  store.update((s) => { s.customTools.unshift(snap); });
+                  try { await supabaseService.adminUpsertTool(snap); } catch { /* ignore */ }
+                }
+              });
+              showToast(`Đã xóa Link App "${rawT.name}". Bấm "↩ Hoàn tác" nếu muốn khôi phục!`, 'info');
+              renderHomePage(container);
+            }
+          });
+        });
+      }
+
       if (moreWrap) {
         moreWrap.innerHTML = list.length > 8
           ? `<button type="button" id="cover-toggle-more-btn" class="btn btn-secondary btn-sm">${showAllCoverItems ? '▲ Thu gọn bớt (hiển thị 8 mục)' : `Xem tất cả ${list.length} mục →`}</button>`
@@ -752,7 +821,7 @@ function renderCoverPortalHome(container, state, publishedCustomTools) {
           </div>
           <div class="form-group" style="margin-bottom:10px;">
             <label class="form-label">Đường dẫn (Link)</label>
-            <input type="text" id="qqr-url" class="form-control" placeholder="https://..." value="${escapeHtml(window.location.href)}" required />
+            <input type="text" id="qqr-url" class="form-control" placeholder="Dán link học liệu, Google Drive, Canva, Quizizz, Web App..." value="${escapeHtml(window.location.href)}" required />
           </div>
           <button type="submit" class="btn btn-primary w-full">${iconSvg('qrCode', 16)} Tạo &amp; Phóng to Mã QR ngay</button>
         </form>
@@ -930,11 +999,11 @@ export function renderHomePage(container) {
             <p class="hero-desc hero-desc-warm">
               Nền tảng tích hợp toàn diện cho giáo viên, cán bộ quản lý và công chức Việt Nam: Soạn giáo án GDPT 2018, đề thi Công văn 7991, văn bản chuẩn Nghị định 30/2020/NĐ-CP, Trợ lý Văn phòng AI, Quản trị Nhà trường và 42 trò chơi ngoại tuyến.
             </p>
-            <div class="hero-cta-row">
-              <a href="#sec-live-trial" class="btn btn-primary">${iconSvg('play', 17)} Dùng thử ngay – Không cần đăng ký</a>
-              <a href="#sec-discovery" class="btn btn-gold">${iconSvg('eye', 17)} Xem tất cả công cụ</a>
-              <a href="#tro-choi" class="btn btn-secondary">${iconSvg('gamepad', 17)} 14 Trò chơi lớp học</a>
-              <a href="#cua-hang" class="btn btn-secondary">${iconSvg('award', 17)} Gói Năm / Vĩnh viễn</a>
+            <div class="hero-cta-row" style="gap:8px;">
+              <a href="#sec-live-trial" class="btn btn-primary btn-sm">${iconSvg('play', 15)} Dùng thử ngay</a>
+              <a href="#sec-discovery" class="btn btn-gold btn-sm">${iconSvg('eye', 15)} Xem tất cả công cụ</a>
+              <a href="#tro-choi" class="btn btn-secondary btn-sm">${iconSvg('gamepad', 15)} 14 Trò chơi</a>
+              <a href="#cua-hang" class="btn btn-secondary btn-sm">${iconSvg('award', 15)} Gói Năm / Vĩnh viễn</a>
             </div>
           </div>
 

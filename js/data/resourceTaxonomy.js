@@ -215,6 +215,8 @@ export const EXTERNAL_LINK_PLATFORMS = [
   { id: 'google-sheets', label: 'Google Sheets', hint: 'Bật quyền "Người xem" để xem bảng tính & tạo bản sao' },
   { id: 'canva', label: 'Canva', hint: 'Dùng "Liên kết chỉ xem" hoặc "Liên kết mẫu" (Template link)' },
   { id: 'youtube', label: 'YouTube', hint: 'Đặt chế độ Công khai (Public) hoặc Không công khai (Unlisted)' },
+  { id: 'tiktok', label: 'TikTok', hint: 'Dán link video TikTok đầy đủ (tiktok.com/@ten/video/...) để phát trực tiếp hoặc link vt.tiktok.com' },
+  { id: 'facebook', label: 'Facebook Video / Reels', hint: 'Đặt bài đăng Video / Reels ở chế độ Công khai (Public) để mọi người xem được' },
   { id: 'website', label: 'Website', hint: 'Đường dẫn https:// hợp lệ, mở công khai không yêu cầu đăng nhập nội bộ' },
   { id: 'html-game', label: 'Trò chơi HTML trực tuyến', hint: 'Link trò chơi HTML, Wordwall, Quizizz, Kahoot, Blooket...' },
   { id: 'ai-studio', label: 'Google AI Studio', hint: 'Link ứng dụng / Prompt / Gemini Gem chia sẻ công khai' },

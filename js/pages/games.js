@@ -10,7 +10,8 @@ import { store } from '../store.js';
 import { RANDOM_GAMES, REVIEW_GAMES } from '../data/catalog.js';
 import { audioManager, soundEngine } from '../utils/audio.js';
 import { openAudioControlPanel } from '../components/audioPanel.js';
-import { escapeHtml, showToast, launchFireworks, toggleFullscreen } from '../utils/ui.js';
+import { escapeHtml, showToast, launchFireworks, toggleFullscreen, openModal } from '../utils/ui.js';
+import { undoManager } from '../utils/undoManager.js';
 import { exportTextFile, generateOfflineWheelHtml, generateOfflineQuizHtml } from '../utils/export.js';
 import { renderDomainAppSection, bindDomainAppSection } from '../components/domainAppHub.js';
 import {
@@ -233,7 +234,7 @@ export function renderGamesPage(container, params = {}) {
             </div>
             <div class="grid-3">
               <div class="form-group"><label class="form-label">Đáp án đúng</label><select id="sq-ans" class="form-select"><option value="0">A</option><option value="1">B</option><option value="2">C</option><option value="3">D</option></select></div>
-              <div class="form-group"><label class="form-label">Link ảnh câu hỏi (tùy chọn)</label><input type="url" id="sq-img-url" class="form-control" placeholder="https://..." /></div>
+              <div class="form-group"><label class="form-label">Link ảnh câu hỏi (tùy chọn)</label><input type="url" id="sq-img-url" class="form-control" placeholder="Dán link ảnh minh họa câu hỏi (https://...) hoặc bỏ trống" /></div>
               <div class="form-group"><label class="form-label">Hoặc tải ảnh từ máy</label><input type="file" id="sq-img-file" class="form-control" accept="image/*" /></div>
             </div>
             <button type="submit" class="btn btn-primary btn-sm">💾 Thêm & Lưu bộ câu hỏi</button>
@@ -243,7 +244,10 @@ export function renderGamesPage(container, params = {}) {
             ${qs.map((q, i) => `
               <div class="flex justify-between items-center gap-2" style="padding:6px 10px;border-bottom:1px solid var(--border-subtle);background:var(--surface);">
                 <div><strong>Câu ${i + 1}:</strong> ${escapeHtml(q.question)} <span class="badge badge-free">Đúng: ${String.fromCharCode(65 + q.answer)}</span> ${q.image ? '<span class="badge badge-new">Có ảnh</span>' : ''}</div>
-                <button type="button" class="btn btn-danger btn-sm stp-del-q" data-i="${i}">Xóa</button>
+                <div class="flex gap-1">
+                  <button type="button" class="btn btn-secondary btn-sm stp-edit-q" data-i="${i}">✏️ Sửa</button>
+                  <button type="button" class="btn btn-danger btn-sm stp-del-q" data-i="${i}">🗑️ Xóa</button>
+                </div>
               </div>
             `).join('')}
           </div>
@@ -323,10 +327,87 @@ export function renderGamesPage(container, params = {}) {
       renderGameArena(game);
     });
 
+    setupEl.querySelectorAll('.stp-edit-q').forEach((b) => {
+      b.addEventListener('click', () => {
+        const idx = Number(b.dataset.i);
+        const curQ = getQuestions()[idx];
+        if (!curQ) return;
+        openModal({
+          title: `Chỉnh sửa Câu hỏi #${idx + 1}`,
+          size: 'md',
+          bodyHtml: `
+            <form id="edit-game-q-form">
+              <div class="form-group">
+                <label class="form-label">Nội dung câu hỏi *</label>
+                <input type="text" id="egq-q" class="form-control" value="${escapeHtml(curQ.question || '')}" required />
+              </div>
+              <div class="grid-2">
+                <div class="form-group"><label class="form-label">Đáp án A</label><input type="text" id="egq-a" class="form-control" value="${escapeHtml(curQ.options?.[0] || '')}" required /></div>
+                <div class="form-group"><label class="form-label">Đáp án B</label><input type="text" id="egq-b" class="form-control" value="${escapeHtml(curQ.options?.[1] || '')}" required /></div>
+                <div class="form-group"><label class="form-label">Đáp án C</label><input type="text" id="egq-c" class="form-control" value="${escapeHtml(curQ.options?.[2] || '')}" required /></div>
+                <div class="form-group"><label class="form-label">Đáp án D</label><input type="text" id="egq-d" class="form-control" value="${escapeHtml(curQ.options?.[3] || '')}" required /></div>
+              </div>
+              <div class="grid-2">
+                <div class="form-group">
+                  <label class="form-label">Đáp án đúng</label>
+                  <select id="egq-ans" class="form-select">
+                    <option value="0" ${curQ.answer === 0 ? 'selected' : ''}>A</option>
+                    <option value="1" ${curQ.answer === 1 ? 'selected' : ''}>B</option>
+                    <option value="2" ${curQ.answer === 2 ? 'selected' : ''}>C</option>
+                    <option value="3" ${curQ.answer === 3 ? 'selected' : ''}>D</option>
+                  </select>
+                </div>
+                <div class="form-group">
+                  <label class="form-label">Link ảnh minh họa (tùy chọn)</label>
+                  <input type="text" id="egq-img" class="form-control" value="${escapeHtml(curQ.image || '')}" placeholder="Dán link ảnh minh họa hoặc để trống" />
+                </div>
+              </div>
+              <div class="flex justify-end gap-2">
+                <button type="button" class="btn btn-secondary btn-sm" id="egq-cancel">← Quay lại</button>
+                <button type="submit" class="btn btn-primary btn-sm">💾 Lưu thay đổi</button>
+              </div>
+            </form>
+          `,
+          onMount: (root, close) => {
+            root.querySelector('#egq-cancel')?.addEventListener('click', close);
+            root.querySelector('#edit-game-q-form')?.addEventListener('submit', (ev) => {
+              ev.preventDefault();
+              store.update((s) => {
+                s.gameStorage.questions[idx] = {
+                  question: root.querySelector('#egq-q').value.trim(),
+                  options: [
+                    root.querySelector('#egq-a').value.trim(),
+                    root.querySelector('#egq-b').value.trim(),
+                    root.querySelector('#egq-c').value.trim(),
+                    root.querySelector('#egq-d').value.trim()
+                  ],
+                  answer: Number(root.querySelector('#egq-ans').value),
+                  image: root.querySelector('#egq-img').value.trim()
+                };
+              });
+              close();
+              showToast(`Đã cập nhật Câu hỏi #${idx + 1}!`, 'success');
+              renderGameArena(game);
+            });
+          }
+        });
+      });
+    });
+
     setupEl.querySelectorAll('.stp-del-q').forEach((b) => {
       b.addEventListener('click', () => {
         if (getQuestions().length <= 1) { showToast('Cần giữ tối thiểu 1 câu hỏi.', 'warning'); return; }
-        store.update((s) => { s.gameStorage.questions.splice(Number(b.dataset.i), 1); });
+        const idx = Number(b.dataset.i);
+        const removed = JSON.parse(JSON.stringify(getQuestions()[idx]));
+        store.update((s) => { s.gameStorage.questions.splice(idx, 1); });
+        undoManager.push({
+          label: `Xóa câu hỏi trò chơi #${idx + 1}`,
+          restore: () => {
+            store.update((s) => { s.gameStorage.questions.splice(Math.min(idx, s.gameStorage.questions.length), 0, removed); });
+            renderGameArena(game);
+          }
+        });
+        showToast('Đã xóa câu hỏi. Bấm "↩ Hoàn tác" trên thanh đầu trang nếu muốn khôi phục!', 'info');
         renderGameArena(game);
       });
     });

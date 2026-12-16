@@ -13,7 +13,7 @@ import { iconSvg } from '../utils/icons.js';
 import { supabaseService } from '../services/supabaseClient.js';
 import { aiService, GEMINI_MODELS } from '../services/aiService.js';
 import { adminNotifyService } from '../services/notifyService.js';
-import { buildQrVisualHtml } from '../utils/portalMedia.js';
+import { buildQrVisualHtml, getVideoEmbedInfo, openVideoModal } from '../utils/portalMedia.js';
 import { DEFAULT_RESOURCE_TAXONOMY } from '../data/resourceTaxonomy.js';
 import { resourceStorage } from '../services/resourceStorage.js';
 import { openResourceUploadModal, openResourcePreviewModal, openMoveResourceModal } from '../components/resourceModals.js';
@@ -375,6 +375,7 @@ export function renderAdminCmsPage(container) {
     let uploadedHtmlName = editing?.htmlFileName || '';
     let uploadedResName = editing?.resourceFileName || '';
     let uploadedResData = editing?.resourceFileData || '';
+    let uploadedVideoMeta = editing?.videoFileMeta ? { ...editing.videoFileMeta } : null;
     const isCoverMode = store.getState().siteConfig?.portalCoverMode !== false;
 
     const categories = [
@@ -408,8 +409,8 @@ export function renderAdminCmsPage(container) {
         <div class="grid-2" style="align-items:start;">
           <div>
             <div class="form-group">
-              <label class="form-label">Tên công cụ (Hiển thị nổi bật màu đỏ)</label>
-              <input type="text" id="tf-name" class="form-control" style="color:#DC2626;font-weight:700;font-size:20px;" value="${escapeHtml(editing ? editing.name : 'AI MASTER 360')}" required />
+              <label class="form-label">Tên công cụ / Link App (Hiển thị nổi bật)</label>
+              <input type="text" id="tf-name" class="form-control" style="color:#DC2626;font-weight:700;font-size:20px;" value="${escapeHtml(editing ? editing.name : '')}" placeholder="VD: Trợ lý Soạn Giáo án AI Studio / Game Vòng quay..." required />
             </div>
             <div class="grid-2">
               <div class="form-group">
@@ -451,7 +452,37 @@ export function renderAdminCmsPage(container) {
           <div class="form-group"><label class="form-label">Đường dẫn Website / Web App chính (Link ngoài)</label><input type="text" id="tf-web" class="form-control" value="${escapeHtml(editing?.websiteUrl || '')}" placeholder="https://... (Canva, Quizizz, Web App, Vercel, Form...)" /></div>
           <div class="form-group"><label class="form-label">Đường dẫn Google AI Studio / Gem / ChatGPT</label><input type="text" id="tf-aistudio" class="form-control" value="${escapeHtml(editing?.aiStudioUrl || '')}" placeholder="https://aistudio.google.com/..." /></div>
           <div class="form-group"><label class="form-label">Đường dẫn Google Drive / Kho tài liệu</label><input type="text" id="tf-drive" class="form-control" value="${escapeHtml(editing?.driveUrl || '')}" placeholder="https://drive.google.com/..." /></div>
-          <div class="form-group"><label class="form-label">Đường dẫn Video (YouTube / Drive Video / MP4)</label><input type="text" id="tf-yt" class="form-control" value="${escapeHtml(editing?.youtubeUrl || '')}" placeholder="https://youtu.be/... hoặc https://youtube.com/watch?v=..." /></div>
+          <div class="form-group"><label class="form-label">Link Video hướng dẫn (YouTube · TikTok · Facebook · Drive)</label><input type="text" id="tf-yt" class="form-control" value="${escapeHtml(editing?.youtubeUrl || editing?.videoUrl || '')}" placeholder="https://youtu.be/... | tiktok.com/@.../video/... | facebook.com/reel/..." /></div>
+        </div>
+
+        <!-- TẢI TỆP VIDEO HƯỚNG DẪN TRỰC TIẾP (MP4 / WEBM) HOẶC XEM THỬ LINK VIDEO -->
+        <div class="card-soft mb-3" style="border:2px dashed var(--orange-500);background:#FFF7ED;">
+          <div class="flex justify-between items-center flex-wrap gap-2 mb-2">
+            <strong style="color:var(--orange-700);">${iconSvg('video', 16)} Video hướng dẫn sử dụng (Tải file MP4/WebM hoặc dán link YouTube / TikTok / Facebook ở trên)</strong>
+            <span id="tf-vid-badge" class="badge badge-featured">YouTube · TikTok · Facebook · MP4/WebM</span>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <label class="btn btn-gold btn-sm" style="cursor:pointer;margin:0;">
+              ${iconSvg('upload', 15)} Tải tệp Video từ máy (.mp4, .webm ≤ 50MB)
+              <input type="file" id="tf-video-file" accept="video/mp4,video/webm,.mp4,.webm" style="display:none;" />
+            </label>
+            <button type="button" id="tf-vid-preview" class="btn btn-secondary btn-sm" style="${editing?.youtubeUrl || editing?.videoUrl || uploadedVideoMeta ? '' : 'display:none;'}">${iconSvg('play', 14)} Xem thử Video hướng dẫn</button>
+            <button type="button" id="tf-vid-clear" class="btn btn-ghost btn-sm" style="${uploadedVideoMeta ? '' : 'display:none;'}">✕ Gỡ tệp video</button>
+          </div>
+          <div id="tf-vid-prog-wrap" style="display:none;margin-top:8px;">
+            <div class="flex justify-between" style="font-size:13.5px;font-weight:700;color:var(--orange-700);margin-bottom:3px;">
+              <span id="tf-vid-prog-txt">Đang tải video hướng dẫn...</span>
+              <span id="tf-vid-prog-pct">0%</span>
+            </div>
+            <div style="height:8px;border-radius:99px;background:#FFEDD5;overflow:hidden;">
+              <div id="tf-vid-prog-bar" style="height:100%;width:0%;background:linear-gradient(90deg,#EA580C,#F59E0B);transition:width 0.15s;"></div>
+            </div>
+          </div>
+          <div id="tf-vid-note" class="text-muted mt-1" style="font-size:14px;">
+            ${uploadedVideoMeta
+              ? `✓ Đã gắn tệp video: <strong>${escapeHtml(uploadedVideoMeta.name)}</strong> (${escapeHtml(uploadedVideoMeta.sizeLabel || '')})${uploadedVideoMeta.storage === 'supabase' ? ' · ☁ Cloud Supabase' : ' · 💾 Cục bộ'}.`
+              : 'Hỗ trợ người dùng xem hướng dẫn trực tiếp bằng YouTube, TikTok, Facebook Reels/Video, Google Drive hoặc tệp MP4/WebM tải lên.'}
+          </div>
         </div>
 
         <!-- MÃ QR TỰ ĐỘNG HOẶC ẢNH QR RIÊNG -->
@@ -664,8 +695,71 @@ export function renderAdminCmsPage(container) {
       return v;
     };
 
+    // Live Video platform detection + direct video file upload in Tab 1
+    const tfYtInput = el.querySelector('#tf-yt');
+    const tfVidBadge = el.querySelector('#tf-vid-badge');
+    const tfVidNote = el.querySelector('#tf-vid-note');
+    const tfVidPrev = el.querySelector('#tf-vid-preview');
+    const tfVidClear = el.querySelector('#tf-vid-clear');
+    const tfVidProgWrap = el.querySelector('#tf-vid-prog-wrap');
+    const tfVidProgTxt = el.querySelector('#tf-vid-prog-txt');
+    const tfVidProgPct = el.querySelector('#tf-vid-prog-pct');
+    const tfVidProgBar = el.querySelector('#tf-vid-prog-bar');
+
+    const syncTfVideoUi = () => {
+      const v = normUrl(tfYtInput?.value || '');
+      const info = getVideoEmbedInfo(v, uploadedVideoMeta);
+      if (tfVidBadge) tfVidBadge.textContent = info ? `✓ ${info.label}` : 'YouTube · TikTok · Facebook · MP4/WebM';
+      if (tfVidPrev) tfVidPrev.style.display = info ? '' : 'none';
+      if (tfVidClear) tfVidClear.style.display = uploadedVideoMeta ? '' : 'none';
+    };
+    tfYtInput?.addEventListener('input', syncTfVideoUi);
+    syncTfVideoUi();
+
+    el.querySelector('#tf-video-file')?.addEventListener('change', async (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const ext = resourceStorage.getFileExtension(file.name);
+      if (!['mp4', 'webm'].includes(ext)) {
+        showToast('Chỉ hỗ trợ tải tệp video .MP4 hoặc .WEBM (tối đa 50 MB), hoặc dán link YouTube / TikTok / Facebook.', 'warning', 4500);
+        e.target.value = '';
+        return;
+      }
+      if (tfVidProgWrap) tfVidProgWrap.style.display = 'block';
+      if (tfVidProgTxt) tfVidProgTxt.textContent = `Đang tải video "${file.name}"...`;
+      try {
+        const meta = await resourceStorage.storeFile(file, (pct) => {
+          if (tfVidProgPct) tfVidProgPct.textContent = `${pct}%`;
+          if (tfVidProgBar) tfVidProgBar.style.width = `${pct}%`;
+        });
+        uploadedVideoMeta = meta;
+        if (meta.publicUrl && tfYtInput && !tfYtInput.value.trim()) tfYtInput.value = meta.publicUrl;
+        if (tfVidNote) {
+          tfVidNote.innerHTML = `✓ Đã tải video: <strong>${escapeHtml(meta.name)}</strong> (${escapeHtml(meta.sizeLabel)})${meta.storage === 'supabase' ? ' · ☁ Đã lưu trực tuyến Supabase!' : ' · 💾 Đã lưu cục bộ.'}`;
+        }
+        syncTfVideoUi();
+        showToast(`Đã tải tệp video hướng dẫn "${meta.name}"!`, 'success');
+      } catch (err) {
+        showToast(`Tải video thất bại: ${err.message}`, 'error', 5000);
+      } finally {
+        setTimeout(() => { if (tfVidProgWrap) tfVidProgWrap.style.display = 'none'; }, 700);
+        e.target.value = '';
+      }
+    });
+    tfVidClear?.addEventListener('click', () => {
+      if (uploadedVideoMeta?.publicUrl && tfYtInput?.value.trim() === uploadedVideoMeta.publicUrl) tfYtInput.value = '';
+      uploadedVideoMeta = null;
+      if (tfVidNote) tfVidNote.textContent = 'Đã gỡ tệp video. Bạn có thể chọn tệp mới hoặc dán link YouTube / TikTok / Facebook.';
+      syncTfVideoUi();
+    });
+    tfVidPrev?.addEventListener('click', () => {
+      const v = normUrl(tfYtInput?.value || '');
+      openVideoModal({ title: el.querySelector('#tf-name')?.value.trim() || 'Video hướng dẫn', videoUrl: v, videoFileMeta: uploadedVideoMeta });
+    });
+
     el.querySelector('#cms-tool-form')?.addEventListener('submit', async (e) => {
       e.preventDefault();
+      const finalVideoUrl = normUrl(el.querySelector('#tf-yt').value) || uploadedVideoMeta?.publicUrl || '';
       const payload = {
         id: editing ? editing.id : 'ct-' + Date.now(),
         name: el.querySelector('#tf-name').value.trim(),
@@ -677,7 +771,9 @@ export function renderAdminCmsPage(container) {
         websiteUrl: normUrl(el.querySelector('#tf-web').value),
         aiStudioUrl: normUrl(el.querySelector('#tf-aistudio').value),
         driveUrl: normUrl(el.querySelector('#tf-drive').value),
-        youtubeUrl: normUrl(el.querySelector('#tf-yt').value),
+        youtubeUrl: finalVideoUrl,
+        videoUrl: finalVideoUrl,
+        videoFileMeta: uploadedVideoMeta || null,
         qrImageUrl: qrImagePreview,
         htmlContent: uploadedHtml,
         htmlFileName: uploadedHtmlName,
@@ -1967,7 +2063,7 @@ create policy "Admin delete learning-resources" on storage.objects
 
         <div class="grid-2 mb-2">
           <div class="form-group"><label class="form-label">Supabase Project URL</label><input type="url" id="db-url" class="form-control" value="${escapeHtml(cloud.supabaseUrl || '')}" placeholder="https://your-project-id.supabase.co" /></div>
-          <div class="form-group"><label class="form-label">Supabase Anon Public Key (Khóa công khai có RLS)</label><input type="text" id="db-key" class="form-control" value="${escapeHtml(cloud.supabaseAnonKey || '')}" placeholder="eyJhbGciOiJIUzI1NiIs..." /></div>
+          <div class="form-group"><label class="form-label">Supabase Publishable / Anon Public Key (Khóa công khai có RLS)</label><input type="text" id="db-key" class="form-control" value="${escapeHtml(cloud.supabaseAnonKey || '')}" placeholder="sb_publishable_... hoặc eyJhbGciOiJIUzI1NiIs..." /></div>
         </div>
 
         <div class="flex flex-wrap gap-2 mb-2">

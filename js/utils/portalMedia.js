@@ -1,10 +1,12 @@
 /**
- * AI MASTER 360 - Portal Cover Media Helper (External Links, Scannable QR Codes & Embedded Videos)
- * Zero external dependencies. Uses local QR SVG generator + safe YouTube / Google Drive / MP4 embed parsing.
+ * AI MASTER 360 - Portal Cover Media Helper (External Links, Scannable QR Codes & Multi-Platform Guide Videos)
+ * Supports: YouTube (watch/shorts/youtu.be), TikTok (video/short link), Facebook (Videos/Reels/Watch/fb.watch),
+ * Google Drive Video, Direct MP4/WebM URLs, AND Uploaded Video Files (Supabase Storage + IndexedDB).
  */
 import { renderQRSvg } from './qr.js';
 import { escapeHtml, openModal, copyToClipboard, showToast } from './ui.js';
 import { iconSvg } from './icons.js';
+import { resourceStorage } from '../services/resourceStorage.js';
 
 export function getPrimaryExternalLink(item = {}) {
   const candidates = [
@@ -24,35 +26,119 @@ export function getPrimaryExternalLink(item = {}) {
 }
 
 export function getItemVideoUrl(item = {}) {
-  const direct = String(item.youtubeUrl || item.videoUrl || '').trim();
+  const direct = String(item.youtubeUrl || item.videoUrl || item.videoFileMeta?.publicUrl || '').trim();
   if (/^https?:\/\//i.test(direct)) return direct;
   const fallback = String(item.url || item.websiteUrl || '').trim();
-  if (/youtu\.?be|vimeo\.com|\.mp4(\?|$)|\.webm(\?|$)/i.test(fallback)) return fallback;
+  if (/youtu\.?be|tiktok\.com|fb\.watch|facebook\.com\/(?:.*videos|reel|watch|share\/[vr])|vimeo\.com|\.mp4(\?|$)|\.webm(\?|$)/i.test(fallback)) {
+    return fallback;
+  }
   return '';
 }
 
-export function getVideoEmbedInfo(rawUrl = '') {
+export function hasItemGuideVideo(item = {}) {
+  return Boolean(getItemVideoUrl(item) || item?.videoFileMeta?.id || item?.videoFileMeta?.publicUrl);
+}
+
+export function getVideoEmbedInfo(rawUrl = '', videoFileMeta = null) {
+  // 1. Uploaded video file (Supabase public URL or local IndexedDB Blob)
+  if (videoFileMeta && (videoFileMeta.publicUrl || videoFileMeta.id)) {
+    if (videoFileMeta.publicUrl && /^https?:\/\//i.test(videoFileMeta.publicUrl)) {
+      return {
+        type: 'video',
+        src: videoFileMeta.publicUrl,
+        label: 'Video hướng dẫn tải lên',
+        platform: 'upload',
+        fileMeta: videoFileMeta
+      };
+    }
+    return {
+      type: 'idb-video',
+      src: '',
+      label: 'Video hướng dẫn tải lên (Cục bộ)',
+      platform: 'upload',
+      fileMeta: videoFileMeta
+    };
+  }
+
   const url = String(rawUrl || '').trim();
   if (!/^https?:\/\//i.test(url)) return null;
 
-  // YouTube (watch?v=, youtu.be/, shorts/, embed/)
+  // 2. YouTube (watch?v=, youtu.be/, shorts/, embed/)
   const ytMatch = url.match(/(?:youtube\.com\/(?:watch\?v=|shorts\/|embed\/)|youtu\.be\/)([A-Za-z0-9_-]{11})/);
   if (ytMatch) {
-    return { type: 'iframe', src: `https://www.youtube.com/embed/${ytMatch[1]}?rel=0`, label: 'YouTube' };
+    const isShort = /youtube\.com\/shorts\//i.test(url);
+    return {
+      type: 'iframe',
+      src: `https://www.youtube.com/embed/${ytMatch[1]}?rel=0`,
+      label: isShort ? 'YouTube Shorts' : 'Video YouTube',
+      platform: 'youtube',
+      portrait: isShort
+    };
   }
 
-  // Google Drive file preview
+  // 3. TikTok (full video URL or short link vt.tiktok.com / vm.tiktok.com)
+  if (/tiktok\.com/i.test(url)) {
+    const ttMatch = url.match(/\/video\/(\d{8,25})/);
+    if (ttMatch) {
+      return {
+        type: 'iframe',
+        src: `https://www.tiktok.com/embed/v2/${ttMatch[1]}`,
+        label: 'Video TikTok',
+        platform: 'tiktok',
+        portrait: true,
+        note: 'Nếu trình duyệt chặn khung nhúng TikTok, bấm nút "Mở Video trên trang gốc" bên dưới để xem ngay.'
+      };
+    }
+    return {
+      type: 'link',
+      src: url,
+      label: 'Video TikTok',
+      platform: 'tiktok',
+      note: 'Đường dẫn rút gọn TikTok (vt.tiktok.com) không hỗ trợ nhúng trực tiếp. Bấm nút bên dưới để mở xem ngay trên TikTok (hoặc dán link đầy đủ dạng tiktok.com/@ten/video/... để phát trực tiếp trong web).'
+    };
+  }
+
+  // 4. Facebook Video / Reels / Watch / fb.watch
+  if (/(?:facebook\.com|fb\.watch|fb\.com)/i.test(url)) {
+    const isShortShare = /fb\.watch|facebook\.com\/share\//i.test(url);
+    const isReel = /facebook\.com\/reel\//i.test(url);
+    if (!isShortShare && /facebook\.com\/(?:.*videos|reel|watch)/i.test(url)) {
+      return {
+        type: 'iframe',
+        src: `https://www.facebook.com/plugins/video.php?href=${encodeURIComponent(url)}&show_text=false&t=0`,
+        label: isReel ? 'Facebook Reels' : 'Video Facebook',
+        platform: 'facebook',
+        portrait: isReel,
+        note: 'Nếu video Facebook đặt chế độ riêng tư hoặc bị trình duyệt chặn nhúng, bấm nút "Mở Video trên trang gốc" bên dưới để xem ngay.'
+      };
+    }
+    return {
+      type: 'link',
+      src: url,
+      label: 'Video Facebook',
+      platform: 'facebook',
+      note: 'Đường dẫn chia sẻ Facebook — bấm nút bên dưới để mở xem trực tiếp trên Facebook.'
+    };
+  }
+
+  // 5. Google Drive file preview
   const gdMatch = url.match(/drive\.google\.com\/file\/d\/([A-Za-z0-9_-]+)/);
   if (gdMatch) {
-    return { type: 'iframe', src: `https://drive.google.com/file/d/${gdMatch[1]}/preview`, label: 'Google Drive Video' };
+    return {
+      type: 'iframe',
+      src: `https://drive.google.com/file/d/${gdMatch[1]}/preview`,
+      label: 'Google Drive Video',
+      platform: 'drive',
+      portrait: false
+    };
   }
 
-  // Direct MP4 / WebM video
-  if (/\.(mp4|webm|ogg)(\?.*)?$/i.test(url)) {
-    return { type: 'video', src: url, label: 'Video trực tiếp' };
+  // 6. Direct MP4 / WebM / MOV / OGG video
+  if (/\.(mp4|webm|ogg|mov)(\?.*)?$/i.test(url)) {
+    return { type: 'video', src: url, label: 'Video trực tiếp', platform: 'direct' };
   }
 
-  return { type: 'link', src: url, label: 'Liên kết Video ngoài' };
+  return { type: 'link', src: url, label: 'Video hướng dẫn ngoài', platform: 'other' };
 }
 
 export function buildQrVisualHtml(url = '', qrImageUrl = '', size = 220) {
@@ -67,7 +153,6 @@ export function buildQrVisualHtml(url = '', qrImageUrl = '', size = 220) {
   try {
     return `<div style="display:inline-block;padding:10px;background:#FFFFFF;border:2px solid var(--border-orange);border-radius:14px;">${renderQRSvg(cleanUrl, '#1F1610', '#FFFFFF', size)}</div>`;
   } catch {
-    // Strip query string if URL exceeds QR v6 byte budget (~130 bytes)
     const trimmed = cleanUrl.split('?')[0];
     try {
       return `
@@ -138,52 +223,85 @@ export function openQrModal({ title = 'Mã QR truy cập nhanh', url = '', qrIma
   });
 }
 
-export function openVideoModal({ title = 'Video hướng dẫn & học liệu', videoUrl = '', desc = '' }) {
-  const info = getVideoEmbedInfo(videoUrl);
+export function openVideoModal({ title = 'Video hướng dẫn sử dụng', videoUrl = '', videoFileMeta = null, desc = '' }) {
+  const info = getVideoEmbedInfo(videoUrl, videoFileMeta);
   if (!info) {
-    showToast('Chưa gắn đường dẫn Video hợp lệ.', 'warning');
+    showToast('Chưa gắn Video hoặc đường dẫn Video hướng dẫn hợp lệ.', 'warning');
     return;
   }
 
   let playerHtml = '';
   if (info.type === 'iframe') {
-    playerHtml = `
-      <div style="position:relative;padding-bottom:56.25%;height:0;overflow:hidden;border-radius:14px;border:2px solid var(--border-orange);background:#1C1917;">
-        <iframe src="${escapeHtml(info.src)}" title="${escapeHtml(title)}" style="position:absolute;top:0;left:0;width:100%;height:100%;border:0;" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe>
-      </div>
-    `;
+    if (info.portrait) {
+      playerHtml = `
+        <div style="max-width:360px;height:600px;max-height:68vh;margin:0 auto;overflow:hidden;border-radius:16px;border:2px solid var(--border-orange);background:#1C1917;">
+          <iframe src="${escapeHtml(info.src)}" title="${escapeHtml(title)}" style="width:100%;height:100%;border:0;" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen></iframe>
+        </div>
+      `;
+    } else {
+      playerHtml = `
+        <div style="position:relative;padding-bottom:56.25%;height:0;overflow:hidden;border-radius:14px;border:2px solid var(--border-orange);background:#1C1917;">
+          <iframe src="${escapeHtml(info.src)}" title="${escapeHtml(title)}" style="position:absolute;top:0;left:0;width:100%;height:100%;border:0;" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen></iframe>
+        </div>
+      `;
+    }
   } else if (info.type === 'video') {
     playerHtml = `
-      <video controls style="width:100%;max-height:66vh;border-radius:14px;border:2px solid var(--border-orange);background:#000;">
+      <video controls playsinline style="width:100%;max-height:66vh;border-radius:14px;border:2px solid var(--border-orange);background:#000;">
         <source src="${escapeHtml(info.src)}" />
       </video>
+    `;
+  } else if (info.type === 'idb-video') {
+    playerHtml = `
+      <div id="portal-idb-video-wrap" style="text-align:center;padding:22px;border-radius:14px;border:2px solid var(--border-orange);background:#FFF7ED;">
+        Đang tải tệp video hướng dẫn...
+      </div>
     `;
   } else {
     playerHtml = `
       <div class="notice notice-info">
-        Video nằm trên nền tảng ngoài (<strong>${escapeHtml(videoUrl)}</strong>). Nhấn nút bên dưới để xem trực tiếp trong thẻ mới.
+        <strong>${escapeHtml(info.label)}:</strong> ${escapeHtml(info.note || `Video nằm trên nền tảng ngoài (${videoUrl}). Nhấn nút bên dưới để mở xem trực tiếp.`)}
       </div>
     `;
   }
 
+  const externalTarget = videoUrl || videoFileMeta?.publicUrl || '';
+
   openModal({
-    title: `Video – ${title}`,
+    title: `Video hướng dẫn – ${title}`,
     size: 'xl',
     bodyHtml: `
       ${desc ? `<p class="text-muted mb-2">${escapeHtml(desc)}</p>` : ''}
       ${playerHtml}
+      ${info.note && info.type === 'iframe' ? `<div class="text-muted mt-2" style="font-size:13.5px;">💡 ${escapeHtml(info.note)}</div>` : ''}
       <div class="flex flex-wrap gap-2 justify-between items-center mt-3">
-        <span class="badge badge-featured">${iconSvg('video', 14)} ${escapeHtml(info.label)}</span>
+        <span class="badge badge-featured">${iconSvg('video', 14)} ${escapeHtml(info.label)}${videoFileMeta?.name ? ` · ${escapeHtml(videoFileMeta.name)}` : ''}</span>
         <div class="flex flex-wrap gap-2">
-          <a href="${escapeHtml(videoUrl)}" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-sm">${iconSvg('external', 15)} Mở Video trên trang gốc</a>
-          <button type="button" class="btn btn-secondary btn-sm" id="portal-vid-copy">${iconSvg('copy', 15)} Sao chép Link Video</button>
+          ${externalTarget ? `<a href="${escapeHtml(externalTarget)}" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-sm">${iconSvg('external', 15)} Mở Video trên trang gốc</a>` : ''}
+          ${externalTarget ? `<button type="button" class="btn btn-secondary btn-sm" id="portal-vid-copy">${iconSvg('copy', 15)} Sao chép Link Video</button>` : ''}
         </div>
       </div>
     `,
     onMount: (root) => {
       root.querySelector('#portal-vid-copy')?.addEventListener('click', () => {
-        copyToClipboard(videoUrl, 'Đã sao chép đường dẫn Video!');
+        copyToClipboard(externalTarget, 'Đã sao chép đường dẫn Video hướng dẫn!');
       });
+
+      if (info.type === 'idb-video' && info.fileMeta) {
+        const wrap = root.querySelector('#portal-idb-video-wrap');
+        resourceStorage.loadFileBlob(info.fileMeta).then((loaded) => {
+          if (!wrap) return;
+          if (!loaded?.objectUrl) {
+            wrap.innerHTML = `<div class="notice notice-warning" style="margin:0;">Không tìm thấy tệp video cục bộ trên thiết bị này. Quản trị viên nên tạo Storage Bucket <code>learning-resources</code> trên Supabase hoặc dán link YouTube / TikTok / Facebook / Google Drive để xem được trên mọi máy.</div>`;
+            return;
+          }
+          wrap.style.padding = '0';
+          wrap.style.background = '#000';
+          wrap.innerHTML = `<video controls playsinline style="width:100%;max-height:66vh;display:block;border-radius:12px;" src="${escapeHtml(loaded.objectUrl)}"></video>`;
+        }).catch((err) => {
+          if (wrap) wrap.innerHTML = `<div class="notice notice-warning" style="margin:0;">Không thể phát tệp video: ${escapeHtml(err?.message || 'Lỗi không xác định')}</div>`;
+        });
+      }
     }
   });
 }

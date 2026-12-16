@@ -5,7 +5,7 @@ import { store } from '../store.js';
 import { escapeHtml, copyToClipboard, openModal, showToast } from '../utils/ui.js';
 import { iconSvg, getToolSvgName } from '../utils/icons.js';
 import { openUpgradeModal } from './pricingModal.js';
-import { getPrimaryExternalLink, getItemVideoUrl, openQrModal, openVideoModal } from '../utils/portalMedia.js';
+import { getPrimaryExternalLink, getItemVideoUrl, hasItemGuideVideo, getVideoEmbedInfo, openQrModal, openVideoModal } from '../utils/portalMedia.js';
 
 export function getModeBadgeHtml(mode) {
   switch (mode) {
@@ -100,6 +100,8 @@ export function renderToolCard(tool) {
     : '';
   const extLink = getPrimaryExternalLink(tool);
   const vidLink = getItemVideoUrl(tool);
+  const hasVideo = hasItemGuideVideo(tool);
+  const vidInfo = hasVideo ? getVideoEmbedInfo(vidLink, tool.videoFileMeta || null) : null;
   const hasQr = Boolean(extLink || tool.qrImageUrl);
   const startLabel = extLink ? 'Mở Link' : (isSignedIn ? 'Bắt đầu' : 'Dùng thử');
 
@@ -117,14 +119,14 @@ export function renderToolCard(tool) {
         <div class="tool-meta-line">
           ${getModeBadgeHtml(tool.mode || (extLink ? 'external' : 'browser'))}
           ${tool.category ? `<span class="badge" style="background:var(--surface-alt);color:var(--text-muted);border:1px solid var(--border-subtle);">${escapeHtml(tool.category)}</span>` : ''}
-          ${vidLink ? `<span class="badge badge-featured">${iconSvg('video', 12)} Có Video</span>` : ''}
+          ${hasVideo ? `<span class="badge badge-featured">${iconSvg('video', 12)} ${escapeHtml(vidInfo?.label || 'Video hướng dẫn')}</span>` : ''}
           ${hasQr ? `<span class="badge badge-free">${iconSvg('qrCode', 12)} Mã QR</span>` : ''}
         </div>
       </div>
       <div class="tool-actions">
         <button type="button" class="btn btn-primary btn-sm btn-start" data-action="start-tool" data-id="${escapeHtml(tool.id)}">${iconSvg(extLink ? 'external' : 'play', 15)} ${startLabel}</button>
         ${hasQr ? `<button type="button" class="btn btn-gold btn-sm" data-action="qr-tool" data-id="${escapeHtml(tool.id)}" title="Hiển thị Mã QR truy cập nhanh">${iconSvg('qrCode', 15)} Mã QR</button>` : ''}
-        ${vidLink ? `<button type="button" class="btn btn-secondary btn-sm" data-action="video-tool" data-id="${escapeHtml(tool.id)}" title="Xem Video hướng dẫn / học liệu">${iconSvg('video', 15)} Video</button>` : (!hasQr ? `<button type="button" class="btn btn-secondary btn-sm" data-action="guide-tool" data-id="${escapeHtml(tool.id)}" title="Xem mẫu thực tế & hướng dẫn sử dụng">${iconSvg('eye', 15)} Xem mẫu</button>` : '')}
+        ${hasVideo ? `<button type="button" class="btn btn-secondary btn-sm" data-action="video-tool" data-id="${escapeHtml(tool.id)}" title="Xem Video hướng dẫn sử dụng">${iconSvg('video', 15)} Video HD</button>` : (!hasQr ? `<button type="button" class="btn btn-secondary btn-sm" data-action="guide-tool" data-id="${escapeHtml(tool.id)}" title="Xem mẫu thực tế & hướng dẫn sử dụng">${iconSvg('eye', 15)} Xem mẫu</button>` : '')}
         <button type="button" class="tool-icon-action ${isFav ? 'favorited' : ''}" data-action="fav-tool" data-id="${escapeHtml(tool.id)}" title="${isFav ? 'Bỏ yêu thích' : 'Lưu yêu thích'}" aria-label="Lưu yêu thích">${isFav ? iconSvg('heartFilled', 17) : iconSvg('heart', 17)}</button>
         <button type="button" class="tool-icon-action" data-action="share-tool" data-id="${escapeHtml(tool.id)}" title="Chia sẻ đường dẫn" aria-label="Chia sẻ đường dẫn">${iconSvg('share', 17)}</button>
       </div>
@@ -162,6 +164,7 @@ export function bindToolCardEvents(container, toolList, onFavoriteChange) {
       openVideoModal({
         title: tool.name,
         videoUrl: getItemVideoUrl(tool),
+        videoFileMeta: tool.videoFileMeta || null,
         desc: tool.desc
       });
     });

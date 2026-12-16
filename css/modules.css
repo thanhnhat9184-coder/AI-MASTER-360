@@ -881,17 +881,17 @@
    NÂNG CẤP BỐ CỤC UX/UI AI MASTER 360 (6 HẠNG MỤC TINH HOA)
    ========================================================================== */
 
-/* 1. Hero Intent Search Bar & 4 Quick Level Pills */
+/* 1. Hero Intent Search Bar & 4 Quick Level Pills (Compact) */
 .hero-intent-bar {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
   background: #FFFFFF;
-  border: 2px solid var(--orange-500);
-  border-radius: 16px;
-  padding: 6px 8px 6px 14px;
-  margin-bottom: 12px;
-  box-shadow: 0 8px 20px rgba(194, 65, 12, 0.14);
+  border: 1.5px solid var(--orange-500);
+  border-radius: 12px;
+  padding: 4px 6px 4px 11px;
+  margin-bottom: 8px;
+  box-shadow: 0 4px 12px rgba(194, 65, 12, 0.1);
 }
 
 .hero-intent-bar input {
@@ -901,9 +901,9 @@
   outline: none;
   background: transparent;
   font-family: inherit;
-  font-size: 16.5px;
+  font-size: 15px;
   color: #1F1610;
-  padding: 6px 4px;
+  padding: 4px 2px;
 }
 
 .hero-intent-bar input::placeholder {
@@ -913,20 +913,20 @@
 .hero-level-pills {
   display: flex;
   flex-wrap: wrap;
-  gap: 7px;
-  margin-bottom: 14px;
+  gap: 6px;
+  margin-bottom: 10px;
 }
 
 .hero-level-pill {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  padding: 6px 12px;
+  gap: 5px;
+  padding: 4px 10px;
   border-radius: 999px;
   background: #FFFFFF;
   border: 1.5px solid #FDBA74;
   color: #9A3412;
-  font-size: 14.5px;
+  font-size: 13.5px;
   font-weight: 700;
   text-decoration: none;
   transition: all 0.2s ease;
@@ -1544,4 +1544,39 @@
 
 [data-theme="dark"] .domain-app-empty {
   background: var(--surface-alt);
+}
+
+/* 11. Global Back / Breadcrumb / Undo Bar & Card Admin Controls */
+.app-back-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 9px 14px;
+  margin-top: 8px;
+  margin-bottom: 10px;
+  border-radius: 14px;
+  background: linear-gradient(90deg, #FFF7ED 0%, #FFFFFF 100%);
+  border: 1.5px solid var(--border-orange);
+  box-shadow: 0 4px 12px rgba(194, 65, 12, 0.07);
+}
+
+[data-theme="dark"] .app-back-bar {
+  background: var(--surface);
+}
+
+.card-admin-ops {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1.5px dashed var(--orange-400);
+}
+
+.card-admin-ops .btn-sm {
+  padding: 4px 9px;
+  font-size: 13.5px;
 }

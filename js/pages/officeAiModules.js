@@ -47,7 +47,7 @@ export function mountTemplatesLibraryModule(stage, onUseTemplate) {
             <div class="form-group"><label class="form-label">Loại văn bản</label><input type="text" id="tp-type" class="form-control" value="Công văn" /></div>
           </div>
           <div class="grid-3">
-            <div class="form-group"><label class="form-label">Ngành / Cơ quan</label><input type="text" id="tp-sector" class="form-control" placeholder="VD: Trường THCS / Phòng GD" /></div>
+            <div class="form-group"><label class="form-label">Ngành / Cơ quan</label><input type="text" id="tp-sector" class="form-control" placeholder="VD: Trường Mầm non / Tiểu học / THCS / THPT / UBND xã, phường" /></div>
             <div class="form-group"><label class="form-label">Năm mẫu</label><input type="text" id="tp-year" class="form-control" value="2026" /></div>
             <div class="form-group"><label class="form-label">Tải tệp mẫu (.txt, .md, .html)</label><input type="file" id="tp-file" class="form-control" accept=".txt,.md,.html" /></div>
           </div>

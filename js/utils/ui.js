@@ -50,7 +50,10 @@ export function openModal({ title, bodyHtml, size = 'md', onMount }) {
     <div class="modal-backdrop" id="active-modal-backdrop" role="dialog" aria-modal="true">
       <div class="modal-box ${size === 'xl' ? 'modal-xl' : ''}">
         <div class="modal-header">
-          <h3 style="margin:0;color:var(--orange-700);">${escapeHtml(title)}</h3>
+          <div class="flex items-center gap-2 flex-wrap" style="min-width:0;">
+            <button type="button" class="btn btn-secondary btn-sm" id="btn-modal-back" aria-label="Quay lại" style="padding:5px 11px;font-size:14px;">← Quay lại</button>
+            <h3 style="margin:0;color:var(--orange-700);">${escapeHtml(title)}</h3>
+          </div>
           <button type="button" class="modal-close" id="btn-modal-close" aria-label="Đóng cửa sổ">✕</button>
         </div>
         <div class="modal-body">${bodyHtml}</div>
@@ -59,6 +62,7 @@ export function openModal({ title, bodyHtml, size = 'md', onMount }) {
   `;
   const close = () => { root.innerHTML = ''; };
   root.querySelector('#btn-modal-close')?.addEventListener('click', close);
+  root.querySelector('#btn-modal-back')?.addEventListener('click', close);
   root.querySelector('#active-modal-backdrop')?.addEventListener('click', (e) => {
     if (e.target.id === 'active-modal-backdrop') close();
   });

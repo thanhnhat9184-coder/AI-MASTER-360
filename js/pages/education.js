@@ -8,7 +8,8 @@
  */
 import { store } from '../store.js';
 import { TEACHER_AI_TOOLS, EXAM_TOOLS, SLIDE_TOOLS, PRESCHOOL_ITEMS } from '../data/catalog.js';
-import { escapeHtml, showToast, copyToClipboard, toggleFullscreen } from '../utils/ui.js';
+import { escapeHtml, showToast, copyToClipboard, toggleFullscreen, openModal } from '../utils/ui.js';
+import { undoManager } from '../utils/undoManager.js';
 import { exportWordDoc, exportCSV, exportTextFile } from '../utils/export.js';
 import { aiService } from '../services/aiService.js';
 import { iconSvg } from '../utils/icons.js';
@@ -260,10 +261,77 @@ Trình bày chuẩn tiếng Việt, rõ mục tiêu, sản phẩm học tập v�
     }
   }
 
+  const EDU_LEVEL_PRESETS = {
+    'Mầm non': {
+      gradeLabel: 'Độ tuổi',
+      subjectLabel: 'Lĩnh vực / Hoạt động',
+      grade: 'Mẫu giáo 4–5 tuổi',
+      gradePh: 'VD: Nhà trẻ / Mẫu giáo 3–4, 4–5, 5–6 tuổi',
+      subject: 'Khám phá khoa học',
+      subjectPh: 'VD: Khám phá khoa học, Làm quen toán, Âm nhạc, Tạo hình, STEAM...',
+      book: 'Chương trình GDMN / Dùng chung',
+      topicLabel: 'Chủ đề / Tên hoạt động',
+      topic: 'Khám phá sự kỳ diệu của nước',
+      topicPh: 'VD: Sự kỳ diệu của nước, Thơ Mèo đi câu cá, STEAM Làm chong chóng...',
+      duration: '25–30 phút',
+      durationPh: 'VD: 25–30 phút',
+      notesPh: 'VD: Phù hợp trẻ 4–5 tuổi, lồng ghép trò chơi vận động, âm nhạc, góc trải nghiệm STEAM...',
+      refPh: 'Dán khung kế hoạch tuần/tháng hoặc mục tiêu phát triển lĩnh vực GDMN (tùy chọn)...'
+    },
+    'Tiểu học': {
+      gradeLabel: 'Lớp học',
+      subjectLabel: 'Môn học',
+      grade: 'Lớp 4',
+      gradePh: 'VD: Lớp 1, Lớp 2, Lớp 3, Lớp 4, Lớp 5',
+      subject: 'Toán',
+      subjectPh: 'VD: Toán, Tiếng Việt, Tự nhiên và Xã hội, Khoa học, Tin học...',
+      book: 'Kết nối tri thức với cuộc sống',
+      topicLabel: 'Chủ đề / Tên bài dạy',
+      topic: 'Phép nhân các số có nhiều chữ số',
+      topicPh: 'VD: Bảng nhân 6, Đọc hiểu bài thơ, Tự nhiên và Xã hội lớp 3...',
+      duration: '1 tiết (35 phút)',
+      durationPh: 'VD: 1 tiết (35 phút) hoặc 2 tiết (70 phút)',
+      notesPh: 'VD: Bám sát Công văn 2345, tích hợp trò chơi khởi động, phiếu học tập in A4 cho học sinh Tiểu học...',
+      refPh: 'Dán phân phối chương trình hoặc yêu cầu cần đạt bài học Tiểu học (tùy chọn)...'
+    },
+    'THCS': {
+      gradeLabel: 'Lớp học',
+      subjectLabel: 'Môn học',
+      grade: 'Lớp 7',
+      gradePh: 'VD: Lớp 6, Lớp 7, Lớp 8, Lớp 9',
+      subject: 'Khoa học tự nhiên',
+      subjectPh: 'VD: Toán, Ngữ văn, Tiếng Anh, Khoa học tự nhiên, Lịch sử và Địa lí...',
+      book: 'Kết nối tri thức với cuộc sống',
+      topicLabel: 'Chủ đề / Tên bài dạy',
+      topic: 'Tốc độ và đo tốc độ',
+      topicPh: 'VD: Tốc độ và đo tốc độ, Văn bản nghị luận, Phương trình bậc nhất...',
+      duration: '2 tiết (90 phút)',
+      durationPh: 'VD: 1 tiết (45 phút) hoặc 2 tiết (90 phút)',
+      notesPh: 'VD: Bám sát Công văn 5512 (4 hoạt động), phiếu học tập nhóm đôi, phân hóa học sinh THCS...',
+      refPh: 'Dán nội dung KHDH môn học hoặc văn bản nguồn THCS (tùy chọn)...'
+    },
+    'THPT': {
+      gradeLabel: 'Lớp học',
+      subjectLabel: 'Môn học / Chuyên đề',
+      grade: 'Lớp 12',
+      gradePh: 'VD: Lớp 10, Lớp 11, Lớp 12',
+      subject: 'Toán',
+      subjectPh: 'VD: Toán, Ngữ văn, Vật lí, Hóa học, Sinh học, GDKT&PL...',
+      book: 'Kết nối tri thức với cuộc sống',
+      topicLabel: 'Chủ đề / Tên bài dạy – Chuyên đề',
+      topic: 'Ứng dụng đạo hàm khảo sát hàm số',
+      topicPh: 'VD: Ứng dụng đạo hàm, Nghị luận xã hội, Ôn thi Tốt nghiệp THPT...',
+      duration: '2 tiết (90 phút)',
+      durationPh: 'VD: 2 tiết (90 phút) hoặc Chuyên đề 4 tiết',
+      notesPh: 'VD: Định hướng năng lực THPT, lồng ghép câu hỏi Đúng/Sai và Trả lời ngắn chuẩn ôn thi tốt nghiệp...',
+      refPh: 'Dán nội dung KHDH, chuyên đề học tập hoặc cấu trúc đề thi THPT (tùy chọn)...'
+    }
+  };
+
   function renderUI() {
     const activeTool = TEACHER_AI_TOOLS.find((t) => t.id === currentId) || TEACHER_AI_TOOLS[0];
-    const defaultGrade = activeTool.level === 'Mầm non' ? '4–5 tuổi' : activeTool.level === 'Tiểu học' ? 'Lớp 4' : activeTool.level === 'THPT' ? 'Lớp 10' : 'Lớp 7';
-    const defaultSubject = activeTool.level === 'Mầm non' ? 'Khám phá khoa học' : activeTool.level === 'Tiểu học' ? 'Tiếng Việt / Toán' : 'Khoa học tự nhiên';
+    const initLevel = ['Mầm non', 'Tiểu học', 'THCS', 'THPT'].includes(activeTool.level) ? activeTool.level : 'THCS';
+    const preset = EDU_LEVEL_PRESETS[initLevel] || EDU_LEVEL_PRESETS['THCS'];
 
     el.innerHTML = `
       <div class="grid-2" style="grid-template-columns: 340px 1fr;">
@@ -291,51 +359,51 @@ Trình bày chuẩn tiếng Việt, rõ mục tiêu, sản phẩm học tập v�
                 <div class="form-group">
                   <label class="form-label">Cấp học</label>
                   <select id="lb-level" class="form-select">
-                    <option ${activeTool.level === 'Mầm non' ? 'selected' : ''}>Mầm non</option>
-                    <option ${activeTool.level === 'Tiểu học' ? 'selected' : ''}>Tiểu học</option>
-                    <option ${activeTool.level === 'THCS' || activeTool.level === 'Tất cả' ? 'selected' : ''}>THCS</option>
-                    <option ${activeTool.level === 'THPT' ? 'selected' : ''}>THPT</option>
+                    <option ${initLevel === 'Mầm non' ? 'selected' : ''}>Mầm non</option>
+                    <option ${initLevel === 'Tiểu học' ? 'selected' : ''}>Tiểu học</option>
+                    <option ${initLevel === 'THCS' ? 'selected' : ''}>THCS</option>
+                    <option ${initLevel === 'THPT' ? 'selected' : ''}>THPT</option>
                   </select>
                 </div>
                 <div class="form-group">
-                  <label class="form-label">Lớp / Độ tuổi</label>
-                  <input type="text" id="lb-grade" class="form-control" value="${escapeHtml(defaultGrade)}" required />
+                  <label class="form-label" id="lb-grade-lbl">${escapeHtml(preset.gradeLabel)}</label>
+                  <input type="text" id="lb-grade" class="form-control" value="${escapeHtml(preset.grade)}" placeholder="${escapeHtml(preset.gradePh)}" required />
                 </div>
                 <div class="form-group">
-                  <label class="form-label">Môn học / Lĩnh vực</label>
-                  <input type="text" id="lb-subject" class="form-control" value="${escapeHtml(defaultSubject)}" required />
+                  <label class="form-label" id="lb-subject-lbl">${escapeHtml(preset.subjectLabel)}</label>
+                  <input type="text" id="lb-subject" class="form-control" value="${escapeHtml(preset.subject)}" placeholder="${escapeHtml(preset.subjectPh)}" required />
                 </div>
               </div>
 
               <div class="grid-3">
                 <div class="form-group">
-                  <label class="form-label">Bộ sách giáo khoa</label>
+                  <label class="form-label">Bộ sách giáo khoa / Chương trình</label>
                   <select id="lb-book" class="form-select">
-                    <option>Kết nối tri thức với cuộc sống</option>
-                    <option>Chân trời sáng tạo</option>
-                    <option>Cánh diều</option>
-                    <option>Chương trình GDMN / Dùng chung</option>
+                    <option ${preset.book === 'Kết nối tri thức với cuộc sống' ? 'selected' : ''}>Kết nối tri thức với cuộc sống</option>
+                    <option ${preset.book === 'Chân trời sáng tạo' ? 'selected' : ''}>Chân trời sáng tạo</option>
+                    <option ${preset.book === 'Cánh diều' ? 'selected' : ''}>Cánh diều</option>
+                    <option ${preset.book === 'Chương trình GDMN / Dùng chung' ? 'selected' : ''}>Chương trình GDMN / Dùng chung</option>
                   </select>
                 </div>
                 <div class="form-group">
-                  <label class="form-label">Chủ đề / Tên bài dạy</label>
-                  <input type="text" id="lb-topic" class="form-control" value="Tốc độ và đo tốc độ" required />
+                  <label class="form-label" id="lb-topic-lbl">${escapeHtml(preset.topicLabel)}</label>
+                  <input type="text" id="lb-topic" class="form-control" value="${escapeHtml(preset.topic)}" placeholder="${escapeHtml(preset.topicPh)}" required />
                 </div>
                 <div class="form-group">
                   <label class="form-label">Thời lượng</label>
-                  <input type="text" id="lb-duration" class="form-control" value="2 tiết (90 phút)" required />
+                  <input type="text" id="lb-duration" class="form-control" value="${escapeHtml(preset.duration)}" placeholder="${escapeHtml(preset.durationPh)}" required />
                 </div>
               </div>
 
               <div class="grid-2">
                 <div class="form-group">
                   <label class="form-label">Yêu cầu cụ thể</label>
-                  <textarea id="lb-notes" class="form-textarea" style="min-height:80px;" placeholder="Ví dụ: Tích hợp trò chơi khởi động, phiếu học tập nhóm đôi, phân hóa cho học sinh khá giỏi..."></textarea>
+                  <textarea id="lb-notes" class="form-textarea" style="min-height:80px;" placeholder="${escapeHtml(preset.notesPh)}"></textarea>
                 </div>
                 <div class="form-group">
                   <label class="form-label">Tải tệp tham chiếu (.txt, .md, .csv) hoặc dán nội dung</label>
                   <input type="file" id="lb-file" class="form-control mb-1" accept=".txt,.md,.csv,.html" />
-                  <textarea id="lb-ref" class="form-textarea" style="min-height:60px;" placeholder="Nội dung KHDH hoặc văn bản nguồn (tùy chọn)..."></textarea>
+                  <textarea id="lb-ref" class="form-textarea" style="min-height:60px;" placeholder="${escapeHtml(preset.refPh)}"></textarea>
                 </div>
               </div>
 
@@ -368,6 +436,31 @@ Trình bày chuẩn tiếng Việt, rõ mục tiêu, sản phẩm học tập v�
         onToolChange?.(currentId);
         renderUI();
       });
+    });
+
+    // Dynamically align labels, defaults & placeholders whenever the teacher switches Cấp học
+    el.querySelector('#lb-level')?.addEventListener('change', (e) => {
+      const p = EDU_LEVEL_PRESETS[e.target.value] || EDU_LEVEL_PRESETS['THCS'];
+      const gLbl = el.querySelector('#lb-grade-lbl');
+      const sLbl = el.querySelector('#lb-subject-lbl');
+      const tLbl = el.querySelector('#lb-topic-lbl');
+      const gEl = el.querySelector('#lb-grade');
+      const sEl = el.querySelector('#lb-subject');
+      const bEl = el.querySelector('#lb-book');
+      const tEl = el.querySelector('#lb-topic');
+      const dEl = el.querySelector('#lb-duration');
+      const nEl = el.querySelector('#lb-notes');
+      const rEl = el.querySelector('#lb-ref');
+      if (gLbl) gLbl.textContent = p.gradeLabel;
+      if (sLbl) sLbl.textContent = p.subjectLabel;
+      if (tLbl) tLbl.textContent = p.topicLabel;
+      if (gEl) { gEl.value = p.grade; gEl.placeholder = p.gradePh; }
+      if (sEl) { sEl.value = p.subject; sEl.placeholder = p.subjectPh; }
+      if (bEl) bEl.value = p.book;
+      if (tEl) { tEl.value = p.topic; tEl.placeholder = p.topicPh; }
+      if (dEl) { dEl.value = p.duration; dEl.placeholder = p.durationPh; }
+      if (nEl) nEl.placeholder = p.notesPh;
+      if (rEl) rEl.placeholder = p.refPh;
     });
 
     el.querySelector('#lb-file')?.addEventListener('change', (e) => {
@@ -560,7 +653,7 @@ function mountExamTab(el) {
 
           <div class="table-wrap">
             <table class="data-table">
-              <thead><tr><th>STT</th><th>Dạng</th><th>Mức độ</th><th>Điểm</th><th>Câu hỏi</th><th>Xóa</th></tr></thead>
+              <thead><tr><th>STT</th><th>Dạng</th><th>Mức độ</th><th>Điểm</th><th>Câu hỏi</th><th>Sửa / Xóa</th></tr></thead>
               <tbody>
                 ${questions.map((q, idx) => `
                   <tr>
@@ -569,7 +662,12 @@ function mountExamTab(el) {
                     <td>${q.level}</td>
                     <td>${q.points}</td>
                     <td>${escapeHtml(q.text).slice(0, 60)}...</td>
-                    <td><button type="button" class="btn btn-danger btn-sm del-q-btn" data-qid="${q.id}">✕</button></td>
+                    <td>
+                      <div class="flex gap-1">
+                        <button type="button" class="btn btn-secondary btn-sm edit-q-btn" data-qid="${q.id}" title="Chỉnh sửa câu hỏi">✏️</button>
+                        <button type="button" class="btn btn-danger btn-sm del-q-btn" data-qid="${q.id}" title="Xóa câu hỏi">✕</button>
+                      </div>
+                    </td>
                   </tr>
                 `).join('')}
               </tbody>
@@ -614,6 +712,17 @@ function mountExamTab(el) {
       </div>
     `;
 
+    const eqTypeHints = {
+      MCQ: 'Đáp án đúng | Phương án nhiễu 1 | Phương án nhiễu 2 | Phương án nhiễu 3',
+      TF: 'VD: a-Đúng, b-Đúng, c-Sai, d-Đúng',
+      SHORT: 'VD: 54 km/h hoặc 12,5',
+      ESSAY: 'Tóm tắt đáp án chuẩn và thang điểm hướng dẫn chấm chi tiết...'
+    };
+    el.querySelector('#eq-type')?.addEventListener('change', (ev) => {
+      const optsEl = el.querySelector('#eq-opts');
+      if (optsEl) optsEl.placeholder = eqTypeHints[ev.target.value] || eqTypeHints.MCQ;
+    });
+
     el.querySelector('#add-q-form')?.addEventListener('submit', (e) => {
       e.preventDefault();
       const type = el.querySelector('#eq-type').value;
@@ -627,9 +736,84 @@ function mountExamTab(el) {
       renderExam();
     });
 
+    el.querySelectorAll('.edit-q-btn').forEach((b) => {
+      b.addEventListener('click', () => {
+        const targetQ = questions.find((q) => String(q.id) === b.dataset.qid);
+        if (!targetQ) return;
+        openModal({
+          title: 'Chỉnh sửa câu hỏi Đề kiểm tra (CV 7991)',
+          size: 'md',
+          bodyHtml: `
+            <form id="edit-exam-q-form">
+              <div class="grid-3">
+                <div class="form-group">
+                  <label class="form-label">Dạng thức</label>
+                  <select id="eeq-type" class="form-select">
+                    <option value="MCQ" ${targetQ.type === 'MCQ' ? 'selected' : ''}>Trắc nghiệm</option>
+                    <option value="TF" ${targetQ.type === 'TF' ? 'selected' : ''}>Đúng – Sai</option>
+                    <option value="SHORT" ${targetQ.type === 'SHORT' ? 'selected' : ''}>Trả lời ngắn</option>
+                    <option value="ESSAY" ${targetQ.type === 'ESSAY' ? 'selected' : ''}>Tự luận</option>
+                  </select>
+                </div>
+                <div class="form-group">
+                  <label class="form-label">Mức độ</label>
+                  <select id="eeq-level" class="form-select">
+                    <option ${targetQ.level === 'Nhận biết' ? 'selected' : ''}>Nhận biết</option>
+                    <option ${targetQ.level === 'Thông hiểu' ? 'selected' : ''}>Thông hiểu</option>
+                    <option ${targetQ.level === 'Vận dụng' ? 'selected' : ''}>Vận dụng</option>
+                  </select>
+                </div>
+                <div class="form-group">
+                  <label class="form-label">Điểm</label>
+                  <input type="number" step="0.25" min="0.25" max="10" id="eeq-points" class="form-control" value="${Number(targetQ.points || 0.5)}" />
+                </div>
+              </div>
+              <div class="form-group">
+                <label class="form-label">Nội dung câu hỏi</label>
+                <textarea id="eeq-text" class="form-textarea" style="min-height:80px;" required>${escapeHtml(targetQ.text)}</textarea>
+              </div>
+              <div class="form-group">
+                <label class="form-label">Đáp án (ngăn cách bằng dấu | )</label>
+                <input type="text" id="eeq-opts" class="form-control" value="${escapeHtml((targetQ.options || []).join(' | '))}" required />
+              </div>
+              <div class="flex justify-end gap-2">
+                <button type="button" class="btn btn-secondary btn-sm" id="eeq-cancel">← Quay lại</button>
+                <button type="submit" class="btn btn-primary btn-sm">💾 Lưu câu hỏi</button>
+              </div>
+            </form>
+          `,
+          onMount: (root, close) => {
+            root.querySelector('#eeq-cancel')?.addEventListener('click', close);
+            root.querySelector('#edit-exam-q-form')?.addEventListener('submit', (ev) => {
+              ev.preventDefault();
+              targetQ.type = root.querySelector('#eeq-type').value;
+              targetQ.level = root.querySelector('#eeq-level').value;
+              targetQ.points = parseFloat(root.querySelector('#eeq-points').value) || 0.5;
+              targetQ.text = root.querySelector('#eeq-text').value.trim();
+              targetQ.options = root.querySelector('#eeq-opts').value.split('|').map((s) => s.trim()).filter(Boolean);
+              close();
+              showToast('Đã cập nhật câu hỏi đề thi!', 'success');
+              renderExam();
+            });
+          }
+        });
+      });
+    });
+
     el.querySelectorAll('.del-q-btn').forEach((b) => {
       b.addEventListener('click', () => {
-        questions = questions.filter((q) => String(q.id) !== b.dataset.qid);
+        const idx = questions.findIndex((q) => String(q.id) === b.dataset.qid);
+        if (idx < 0) return;
+        const removed = JSON.parse(JSON.stringify(questions[idx]));
+        questions.splice(idx, 1);
+        undoManager.push({
+          label: `Xóa câu hỏi đề thi #${idx + 1}`,
+          restore: () => {
+            questions.splice(Math.min(idx, questions.length), 0, removed);
+            renderExam();
+          }
+        });
+        showToast('Đã xóa câu hỏi. Bấm "↩ Hoàn tác" trên thanh đầu trang nếu muốn khôi phục!', 'info');
         renderExam();
       });
     });

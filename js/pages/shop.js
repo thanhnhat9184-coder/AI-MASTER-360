@@ -9,12 +9,98 @@ import { escapeHtml, formatCurrency, openModal, showToast, copyToClipboard } fro
 import { renderQRSvg } from '../utils/qr.js';
 import { renderPricingCardsHtml, openUpgradeModal } from '../components/pricingModal.js';
 import { adminNotifyService } from '../services/notifyService.js';
-import { renderDomainAppSection, bindDomainAppSection } from '../components/domainAppHub.js';
+import { renderDomainAppSection, bindDomainAppSection, isAppLinkAdmin } from '../components/domainAppHub.js';
+import { undoManager } from '../utils/undoManager.js';
 
 export function renderShopPage(container) {
   let cat = 'Tất cả';
 
+  function openProductEditModal(existing = null) {
+    if (!isAppLinkAdmin()) {
+      showToast('Chỉ Quản trị viên (Admin) mới có quyền thêm/sửa Sản phẩm số!', 'error');
+      return;
+    }
+    const isEdit = Boolean(existing);
+    openModal({
+      title: isEdit ? `Chỉnh sửa Sản phẩm: ${existing.name}` : 'Thêm Sản phẩm số mới',
+      size: 'lg',
+      bodyHtml: `
+        <form id="shop-prod-form">
+          <div class="grid-2">
+            <div class="form-group">
+              <label class="form-label">Tên sản phẩm số *</label>
+              <input type="text" id="sp-name" class="form-control" value="${escapeHtml(existing?.name || '')}" placeholder="VD: Bộ Giáo án PowerPoint Tương tác Tiểu học" required />
+            </div>
+            <div class="form-group">
+              <label class="form-label">Danh mục</label>
+              <input type="text" id="sp-cat" class="form-control" value="${escapeHtml(existing?.category || 'Học liệu số')}" placeholder="VD: Học liệu số, Trò chơi, Template, Prompt..." required />
+            </div>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Mô tả sản phẩm *</label>
+            <textarea id="sp-desc" class="form-textarea" style="min-height:70px;" placeholder="Nêu rõ lợi ích và thành phần bên trong bộ sản phẩm..." required>${escapeHtml(existing?.desc || '')}</textarea>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Nội dung xem trước (Preview)</label>
+            <input type="text" id="sp-prev" class="form-control" value="${escapeHtml(existing?.preview || '')}" placeholder="VD: Gồm 35 tuần giáo án Word + 35 bộ Slide PPTX..." />
+          </div>
+          <div class="grid-2">
+            <div class="form-group">
+              <label class="form-label">Giá gốc (VNĐ)</label>
+              <input type="number" id="sp-price" class="form-control" min="0" step="1000" value="${Number(existing?.price || 199000)}" />
+            </div>
+            <div class="form-group">
+              <label class="form-label">Giá ưu đãi bán ra (VNĐ)</label>
+              <input type="number" id="sp-sale" class="form-control" min="0" step="1000" value="${Number(existing?.salePrice ?? 99000)}" />
+            </div>
+          </div>
+          <div class="flex justify-end gap-2 mt-2">
+            <button type="button" class="btn btn-secondary btn-sm" id="sp-cancel">← Quay lại</button>
+            <button type="submit" class="btn btn-primary btn-sm">💾 ${isEdit ? 'Lưu thay đổi' : 'Thêm Sản phẩm ngay'}</button>
+          </div>
+        </form>
+      `,
+      onMount: (root, close) => {
+        root.querySelector('#sp-cancel')?.addEventListener('click', close);
+        root.querySelector('#shop-prod-form')?.addEventListener('submit', (e) => {
+          e.preventDefault();
+          const item = {
+            id: existing?.id || ('sp-' + Date.now()),
+            name: root.querySelector('#sp-name').value.trim(),
+            category: root.querySelector('#sp-cat').value.trim() || 'Học liệu số',
+            desc: root.querySelector('#sp-desc').value.trim(),
+            preview: root.querySelector('#sp-prev').value.trim(),
+            price: Math.max(0, Number(root.querySelector('#sp-price').value || 0)),
+            salePrice: Math.max(0, Number(root.querySelector('#sp-sale').value || 0))
+          };
+          const prevSnap = existing ? JSON.parse(JSON.stringify(existing)) : null;
+          store.update((s) => {
+            if (!Array.isArray(s.products)) s.products = [];
+            const idx = s.products.findIndex((x) => x.id === item.id);
+            if (idx >= 0) s.products[idx] = item;
+            else s.products.unshift(item);
+          });
+          if (prevSnap) {
+            undoManager.push({
+              label: `Sửa sản phẩm "${prevSnap.name}"`,
+              restore: () => {
+                store.update((s) => {
+                  const idx = s.products.findIndex((x) => x.id === prevSnap.id);
+                  if (idx >= 0) s.products[idx] = prevSnap;
+                });
+              }
+            });
+          }
+          close();
+          showToast(isEdit ? `Đã cập nhật sản phẩm "${item.name}"!` : `Đã thêm sản phẩm "${item.name}"!`, 'success');
+          render();
+        });
+      }
+    });
+  }
+
   function render() {
+    const admin = isAppLinkAdmin();
     const state = store.getState();
     const products = state.products || [];
     const cart = state.cart || [];
@@ -94,6 +180,7 @@ export function renderShopPage(container) {
           ${cats.map((c) => `
             <button type="button" class="btn ${cat === c ? 'btn-primary' : 'btn-secondary'} btn-sm shop-cat-btn" data-cat="${escapeHtml(c)}">${escapeHtml(c)}</button>
           `).join('')}
+          ${admin ? `<button type="button" id="sp-add-btn" class="btn btn-gold btn-sm" style="margin-left:auto;">➕ Thêm Sản phẩm số (Admin)</button>` : ''}
         </div>
 
         <div class="grid-3">
@@ -115,6 +202,13 @@ export function renderShopPage(container) {
                   <button type="button" class="btn btn-primary btn-sm add-cart-btn" data-pid="${escapeHtml(sp.id)}" style="flex:1;">Thêm vào giỏ</button>
                   <a href="#huong-dan?sec=support" class="btn btn-secondary btn-sm">Liên hệ</a>
                 </div>
+                ${admin ? `
+                  <div class="card-admin-ops">
+                    <span style="font-size:12.5px;font-weight:700;color:#9A3412;">Admin:</span>
+                    <button type="button" class="btn btn-ghost btn-sm sp-edit" data-pid="${escapeHtml(sp.id)}">✏️ Sửa</button>
+                    <button type="button" class="btn btn-danger btn-sm sp-del" data-pid="${escapeHtml(sp.id)}">🗑️ Xóa</button>
+                  </div>
+                ` : ''}
               </div>
             </article>
           `).join('')}
@@ -123,6 +217,30 @@ export function renderShopPage(container) {
     `;
 
     bindDomainAppSection(container, { category: 'Cửa hàng', onChanged: render });
+
+    if (admin) {
+      container.querySelector('#sp-add-btn')?.addEventListener('click', () => openProductEditModal(null));
+      container.querySelectorAll('.sp-edit').forEach((b) => {
+        b.addEventListener('click', () => {
+          const sp = products.find((x) => x.id === b.dataset.pid);
+          if (sp) openProductEditModal(sp);
+        });
+      });
+      container.querySelectorAll('.sp-del').forEach((b) => {
+        b.addEventListener('click', () => {
+          const sp = products.find((x) => x.id === b.dataset.pid);
+          if (!sp || !confirm(`Xóa sản phẩm "${sp.name}"?`)) return;
+          const snap = JSON.parse(JSON.stringify(sp));
+          store.update((s) => { s.products = (s.products || []).filter((x) => x.id !== sp.id); });
+          undoManager.push({
+            label: `Xóa sản phẩm "${snap.name}"`,
+            restore: () => { store.update((s) => { s.products.unshift(snap); }); }
+          });
+          showToast(`Đã xóa sản phẩm "${sp.name}". Bấm "↩ Hoàn tác" nếu muốn khôi phục!`, 'info');
+          render();
+        });
+      });
+    }
 
     container.querySelectorAll('.choose-plan-btn').forEach((b) => {
       b.addEventListener('click', () => openUpgradeModal('', b.dataset.plan));

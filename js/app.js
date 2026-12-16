@@ -24,7 +24,8 @@ import { supabaseService } from './services/supabaseClient.js';
 import { audioManager } from './utils/audio.js';
 import { adminNotifyService } from './services/notifyService.js';
 import { notificationFeed } from './services/notificationFeed.js';
-import { showToast } from './utils/ui.js';
+import { showToast, escapeHtml } from './utils/ui.js';
+import { undoManager } from './utils/undoManager.js';
 
 function parseHash() {
   const raw = (window.location.hash || '#trang-chu').slice(1);
@@ -67,7 +68,75 @@ const ROUTES = {
   'quan-tri': renderAdminCmsPage
 };
 
+const ROUTE_LABELS = {
+  'trang-chu': 'Trang chủ',
+  'giao-duc-so': 'Giáo dục số',
+  'hanh-chinh': 'Hành chính – NĐ 30',
+  'tro-ly-van-phong-ai': 'Trợ lý Văn phòng AI',
+  'quan-tri-nha-truong': 'Quản trị Nhà trường',
+  'cong-cu-ai': 'Công cụ AI',
+  'tro-choi': 'Trò chơi Giáo dục',
+  'tien-ich-lop-hoc': 'Tiện ích Lớp học',
+  'kho-hoc-lieu': 'Kho Học Liệu Số',
+  'kho-prompt-skill': 'Kho Prompt & Skill AI',
+  'khoa-hoc': 'Khóa học & Video',
+  'cua-hang': 'Gói Thành viên & Cửa hàng',
+  'huong-dan': 'Hướng dẫn & Chính sách',
+  'tai-khoan': 'Tài khoản Google',
+  'cong-tac-vien': 'Cổng Cộng tác viên (CTV)',
+  'quan-tri': 'Cổng Quản trị Admin'
+};
+
 let lastRouteKey = '';
+const navHistoryStack = [];
+
+function renderGlobalBackBar(mainEl, route) {
+  const existing = mainEl.querySelector('#app-back-bar');
+  if (existing) existing.remove();
+
+  const lastUndo = undoManager.getLast();
+  const isHome = !route || route === 'trang-chu';
+  if (isHome && !lastUndo) return;
+
+  const label = ROUTE_LABELS[route] || 'Chuyên mục';
+  const bar = document.createElement('div');
+  bar.id = 'app-back-bar';
+  bar.className = 'container no-print';
+  bar.innerHTML = `
+    <div class="app-back-bar">
+      <div class="flex items-center gap-2 flex-wrap">
+        ${!isHome ? `
+          <button type="button" id="global-back-btn" class="btn btn-secondary btn-sm">← Quay lại</button>
+          <a href="#trang-chu" class="btn btn-ghost btn-sm" style="border:1px solid var(--border-soft);">🏠 Trang chủ</a>
+          <span class="text-muted" style="font-size:14.5px;">Trang chủ › <strong style="color:var(--orange-700);">${escapeHtml(label)}</strong></span>
+        ` : `
+          <span class="text-muted" style="font-size:14.5px;"><strong>Thao tác gần nhất:</strong> Bạn có thể bấm Hoàn tác để khôi phục lại nội dung vừa sửa/xóa.</span>
+        `}
+      </div>
+      ${lastUndo ? `
+        <button type="button" id="global-undo-btn" class="btn btn-gold btn-sm">↩ Hoàn tác: ${escapeHtml(lastUndo.label)}</button>
+      ` : ''}
+    </div>
+  `;
+  mainEl.prepend(bar);
+
+  bar.querySelector('#global-back-btn')?.addEventListener('click', () => {
+    if (navHistoryStack.length > 1) {
+      navHistoryStack.pop();
+      const prevHash = navHistoryStack[navHistoryStack.length - 1] || '#trang-chu';
+      window.location.hash = prevHash;
+    } else if (window.history.length > 1) {
+      window.history.back();
+    } else {
+      window.location.hash = '#trang-chu';
+    }
+  });
+
+  bar.querySelector('#global-undo-btn')?.addEventListener('click', async () => {
+    const ok = await undoManager.undoLast();
+    if (ok) renderCurrentRoute(true);
+  });
+}
 
 function renderCurrentRoute(force = false) {
   captureReferralCodeFromUrl();
@@ -84,6 +153,13 @@ function renderCurrentRoute(force = false) {
   const mainEl = document.getElementById('app-main');
   if (!mainEl) return;
 
+  // Track clean in-app history stack for the global "← Quay lại" button
+  const curHash = window.location.hash || '#trang-chu';
+  if (navHistoryStack[navHistoryStack.length - 1] !== curHash) {
+    navHistoryStack.push(curHash);
+    if (navHistoryStack.length > 25) navHistoryStack.shift();
+  }
+
   // Always close any open modal cleanly when navigating between routes
   const modalRoot = document.getElementById('modal-root');
   if (modalRoot && modalRoot.innerHTML) modalRoot.innerHTML = '';
@@ -99,6 +175,7 @@ function renderCurrentRoute(force = false) {
     void mainEl.offsetWidth;
     mainEl.style.animation = 'fadeSlideIn 0.24s ease-out';
     handler(mainEl, params);
+    renderGlobalBackBar(mainEl, route);
     store.recordPageView(route);
     window.scrollTo(0, 0);
   }
@@ -137,6 +214,12 @@ audioManager.subscribe(() => {
 notificationFeed.subscribe(() => {
   const { route } = parseHash();
   renderNavbar(route);
+});
+undoManager.subscribe(() => {
+  const mainEl = document.getElementById('app-main');
+  if (!mainEl) return;
+  const { route } = parseHash();
+  renderGlobalBackBar(mainEl, route);
 });
 
 async function handleOAuthHashIfNeeded() {

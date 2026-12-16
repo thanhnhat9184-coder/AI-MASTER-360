@@ -657,12 +657,12 @@ Yêu cầu:
           <div class="card">
             <h3 style="color:var(--orange-700);">1. Thêm Báo cáo nguồn từ các Đơn vị / Tổ / Phòng (${sources.length})</h3>
             <form id="agg-add-form" class="card-soft mb-2">
-              <div class="form-group"><label class="form-label">Tên đơn vị gửi báo cáo</label><input type="text" id="ag-unit" class="form-control" placeholder="VD: Tổ KHTN / Phòng Hành chính / Trường THCS A" required /></div>
-              <div class="form-group"><label class="form-label">Kết quả nổi bật</label><textarea id="ag-res" class="form-textarea" style="min-height:60px;" required></textarea></div>
+              <div class="form-group"><label class="form-label">Tên đơn vị gửi báo cáo</label><input type="text" id="ag-unit" class="form-control" placeholder="VD: Trường Mầm non / Tiểu học / THCS / THPT / Phòng Hành chính" required /></div>
+              <div class="form-group"><label class="form-label">Kết quả nổi bật</label><textarea id="ag-res" class="form-textarea" style="min-height:60px;" placeholder="Nêu tóm tắt kết quả thực hiện trọng tâm của đơn vị..." required></textarea></div>
               <div class="form-group"><label class="form-label">Số liệu báo cáo (giữ nguyên trích nguồn)</label><input type="text" id="ag-met" class="form-control" placeholder="VD: 15/15 CBGV (100%); 20 sản phẩm" /></div>
               <div class="grid-2">
-                <div class="form-group"><label class="form-label">Khó khăn, tồn tại</label><input type="text" id="ag-iss" class="form-control" /></div>
-                <div class="form-group"><label class="form-label">Đề xuất, kiến nghị</label><input type="text" id="ag-pro" class="form-control" /></div>
+                <div class="form-group"><label class="form-label">Khó khăn, tồn tại</label><input type="text" id="ag-iss" class="form-control" placeholder="Nêu ngắn gọn khó khăn thực tế (nếu có)..." /></div>
+                <div class="form-group"><label class="form-label">Đề xuất, kiến nghị</label><input type="text" id="ag-pro" class="form-control" placeholder="Nêu kiến nghị cụ thể với cấp trên..." /></div>
               </div>
               <button type="submit" class="btn btn-primary btn-sm">➕ Thêm báo cáo nguồn</button>
             </form>
