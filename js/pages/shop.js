@@ -9,6 +9,7 @@ import { escapeHtml, formatCurrency, openModal, showToast, copyToClipboard } fro
 import { renderQRSvg } from '../utils/qr.js';
 import { renderPricingCardsHtml, openUpgradeModal } from '../components/pricingModal.js';
 import { adminNotifyService } from '../services/notifyService.js';
+import { renderDomainAppSection, bindDomainAppSection } from '../components/domainAppHub.js';
 
 export function renderShopPage(container) {
   let cat = 'Tất cả';
@@ -34,15 +35,59 @@ export function renderShopPage(container) {
 
         <!-- BẢNG GIÁ GÓI THÀNH VIÊN: TRẢI NGHIỆM · THEO NĂM · VĨNH VIỄN -->
         <section class="card mb-3" style="border:2px solid var(--orange-500);">
-          <div class="flex justify-between items-center flex-wrap gap-2 mb-3">
+          <div class="flex justify-between items-center flex-wrap gap-2 mb-2">
             <div>
               <h2 style="color:var(--orange-700);margin:0;">Bảng giá Gói Thành viên AI MASTER 360</h2>
               <p class="text-muted" style="margin:4px 0 0;">Dùng thử miễn phí trước — Trả phí theo năm hoặc mua 1 lần dùng vĩnh viễn khi có nhu cầu sử dụng thường xuyên.</p>
             </div>
             <span class="badge badge-featured" style="font-size:15px;padding:6px 12px;">Hiện tại: ${escapeHtml(store.getMembershipStatus().label)}</span>
           </div>
+          <div class="flex flex-wrap gap-2 mb-3" style="font-size:14.5px;">
+            <span class="badge badge-free">✓ Không tự động gia hạn</span>
+            <span class="badge badge-free">✓ Minh bạch giá trọn gói</span>
+            <span class="badge badge-free">✓ Đồng bộ tài khoản Google đa thiết bị</span>
+            <span class="badge badge-featured">✓ Hỗ trợ Zalo trực tiếp từ chủ hệ thống</span>
+          </div>
           ${renderPricingCardsHtml(state.siteConfig.membershipConfig || {}, store.getMembershipStatus())}
         </section>
+
+        <!-- CÂU HỎI THƯỜNG GẶP (FAQ) MINH BẠCH -->
+        <section class="card mb-3" id="sec-membership-faq" style="border:1.5px solid var(--border-orange);">
+          <h2 style="color:var(--orange-700);margin:0 0 6px;">Câu hỏi thường gặp về Gói Thành viên &amp; Thanh toán</h2>
+          <p class="text-muted mb-3" style="margin-top:0;">Giải đáp rõ ràng trước khi Thầy/Cô quyết định nâng cấp.</p>
+          <div class="faq-accordion">
+            <details class="faq-item" open>
+              <summary class="faq-q">1. Tôi có cần đăng ký hay thanh toán trước để xem thử không?</summary>
+              <div class="faq-a"><strong>Không cần.</strong> Khách truy cập được xem trước 100% mẫu công cụ, duyệt Kho Học liệu Số 4 cấp học và dùng thử miễn phí ngay trên trình duyệt mà không yêu cầu thẻ hay thanh toán trước.</div>
+            </details>
+            <details class="faq-item">
+              <summary class="faq-q">2. Gói Theo Năm và Gói Vĩnh viễn khác nhau thế nào?</summary>
+              <div class="faq-a">Cả hai gói đều mở khóa không giới hạn toàn bộ hệ sinh thái AI MASTER 360 (Giáo dục số, Văn bản A4 chuẩn NĐ 30, Trợ lý Văn phòng AI, Kho Học liệu &amp; Trò chơi). <strong>Gói Theo Năm</strong> sử dụng trọn 365 ngày; <strong>Gói Vĩnh viễn</strong> thanh toán duy nhất 1 lần dùng trọn đời và được cập nhật miễn phí mọi tính năng mới.</div>
+            </details>
+            <details class="faq-item">
+              <summary class="faq-q">3. Nâng cấp xong tôi có dùng được trên cả máy tính ở trường và điện thoại không?</summary>
+              <div class="faq-a"><strong>Có.</strong> Gói Thành viên gắn trực tiếp với Tài khoản Google của bạn. Chỉ cần đăng nhập cùng 1 email Google trên máy tính, máy tính bảng hoặc điện thoại là quyền sử dụng tự động đồng bộ.</div>
+            </details>
+            <details class="faq-item">
+              <summary class="faq-q">4. Quy trình thanh toán VietQR và kích hoạt gói diễn ra như thế nào?</summary>
+              <div class="faq-a">Khi chọn gói, hệ thống tạo mã đơn định danh riêng (VD: <code>AM360-YR-...</code> hoặc <code>AM360-LT-...</code>). Bạn chuyển khoản đúng nội dung mã đơn và gửi yêu cầu — hệ thống lưu ở trạng thái <em>Chờ đối soát thanh toán</em> và kích hoạt ngay sau khi đối soát ngân hàng hoặc xác nhận qua Zalo hỗ trợ.</div>
+            </details>
+            <details class="faq-item">
+              <summary class="faq-q">5. Mở link từ Zalo bị chặn đăng nhập Google thì xử lý thế nào?</summary>
+              <div class="faq-a">Zalo và Facebook Messenger dùng trình duyệt nội bộ chặn đăng nhập Google. Thầy/Cô chỉ cần chạm dấu <strong>⋮</strong> (hoặc <strong>⋯</strong>) ở góc trên bên phải màn hình trong Zalo → chọn <strong>"Mở bằng Chrome / Safari"</strong> là đăng nhập Google 1 chạm thành công ngay.</div>
+            </details>
+            <details class="faq-item">
+              <summary class="faq-q">6. Tôi muốn giới thiệu bạn bè, đồng nghiệp để nhận hoa hồng Cộng tác viên thì làm thế nào?</summary>
+              <div class="faq-a">Sau khi đăng nhập Google, mở mục <a href="#cong-tac-vien" style="font-weight:700;text-decoration:underline;">Cổng Cộng tác viên</a> để lấy Mã mời &amp; Link giới thiệu riêng. Mỗi đơn nâng cấp hợp lệ qua mã mời của bạn sẽ tự động ghi nhận hoa hồng minh bạch.</div>
+            </details>
+          </div>
+        </section>
+
+        ${renderDomainAppSection({
+          category: 'Cửa hàng',
+          title: 'Kho Link App & Sản phẩm liên kết — Cửa hàng số',
+          subtitle: 'Các ứng dụng số, công cụ chuyên biệt và đường dẫn sản phẩm do Quản trị viên (Admin) phát hành.'
+        })}
 
         <div class="filter-bar">
           <strong>Danh mục sản phẩm:</strong>
@@ -76,6 +121,8 @@ export function renderShopPage(container) {
         </div>
       </div>
     `;
+
+    bindDomainAppSection(container, { category: 'Cửa hàng', onChanged: render });
 
     container.querySelectorAll('.choose-plan-btn').forEach((b) => {
       b.addEventListener('click', () => openUpgradeModal('', b.dataset.plan));

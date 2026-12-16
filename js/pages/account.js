@@ -14,7 +14,7 @@ import { openUpgradeModal } from '../components/pricingModal.js';
 const GOOGLE_G_SVG = `<svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path fill="#4285F4" d="M23.49 12.27c0-.79-.07-1.54-.2-2.27H12v4.51h6.47a5.53 5.53 0 0 1-2.4 3.63v3h3.88c2.27-2.09 3.54-5.17 3.54-8.87z"/><path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.09C3.26 21.3 7.31 24 12 24z"/><path fill="#FBBC05" d="M5.28 14.29A7.22 7.22 0 0 1 4.9 12c0-.79.14-1.56.38-2.29V6.62H1.29A12 12 0 0 0 0 12c0 1.94.46 3.77 1.29 5.38l3.99-3.09z"/><path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.09c.95-2.85 3.6-4.96 6.72-4.96z"/></svg>`;
 
 export function renderAccountPage(container) {
-  let consentChecked = false;
+  let consentChecked = true;
   let authFeedback = null; // { type: 'success'|'error'|'info', text: string }
 
   function render() {
@@ -123,7 +123,26 @@ export function renderAccountPage(container) {
                 <p class="text-muted text-center mt-2" style="font-size:14.5px;margin-bottom:0;">
                   Không hỗ trợ đăng nhập bằng mật khẩu tự đặt. Tài khoản Google mới mặc định nhận vai trò <strong>Thành viên</strong> và gói <strong>Trải nghiệm miễn phí</strong>.
                 </p>
+
+                <!-- MẸO MỞ TRÌNH DUYỆT TỪ ZALO / FACEBOOK MESSENGER -->
+                <div class="zalo-tip-box">
+                  <div style="font-weight:700;margin-bottom:4px;">💡 Mẹo cho Thầy/Cô mở link từ Zalo hoặc Facebook:</div>
+                  <div>Trình duyệt tích hợp bên trong Zalo / Messenger thường chặn nút đăng nhập Google. Nếu bấm không vào được, hãy chạm dấu <strong>⋮</strong> (hoặc <strong>⋯</strong>) ở góc trên bên phải màn hình → chọn <strong>"Mở bằng trình duyệt Chrome / Safari"</strong> rồi đăng nhập lại chỉ trong 1 chạm.</div>
+                  <button type="button" id="acc-copy-login-url" class="btn btn-secondary btn-sm mt-2">${iconSvg('copy', 14)} Sao chép link web để dán sang Chrome / Safari</button>
+                </div>
               `}
+            </div>
+
+            <!-- 5 QUYỀN LỢI KHI ĐĂNG NHẬP GOOGLE -->
+            <div class="card mb-3" style="border:1.5px solid var(--border-orange);">
+              <h3 style="color:var(--orange-700);margin-bottom:4px;">${iconSvg('sparkles', 18)} 5 Quyền lợi khi đăng nhập Google</h3>
+              <ul class="auth-value-list">
+                <li><span>✓</span><span><strong>Đồng bộ máy tính ↔ điện thoại:</strong> Giữ nguyên mục Yêu thích và Lịch sử trên mọi thiết bị.</span></li>
+                <li><span>✓</span><span><strong>Lưu gói Thành viên an toàn:</strong> Gói Theo Năm / Vĩnh viễn gắn trực tiếp với email Google, không bao giờ mất quyền.</span></li>
+                <li><span>✓</span><span><strong>Tải lên &amp; quản lý Học liệu:</strong> Đóng góp hoặc lưu trữ tài liệu trực tuyến trong Kho Học liệu Số.</span></li>
+                <li><span>✓</span><span><strong>Nhận Link mời Cộng tác viên:</strong> Theo dõi số người giới thiệu và hoa hồng minh bạch theo thời gian thực.</span></li>
+                <li><span>✓</span><span><strong>Bảo mật 1 chạm:</strong> Xác thực chuẩn Google OAuth 2.0, không phải nhớ thêm mật khẩu mới.</span></li>
+              </ul>
             </div>
 
             <!-- SAO LƯU & XÓA DỮ LIỆU CÁ NHÂN -->
@@ -204,6 +223,9 @@ export function renderAccountPage(container) {
     `;
 
     container.querySelector('#acc-open-upgrade')?.addEventListener('click', () => openUpgradeModal());
+    container.querySelector('#acc-copy-login-url')?.addEventListener('click', () => {
+      copyToClipboard(window.location.href, 'Đã sao chép đường dẫn! Hãy mở Chrome hoặc Safari rồi dán vào thanh địa chỉ để đăng nhập Google.');
+    });
 
     container.querySelector('#google-consent-cb')?.addEventListener('change', (e) => {
       consentChecked = e.target.checked;

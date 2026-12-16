@@ -29,6 +29,7 @@ import { supabaseService } from '../services/supabaseClient.js';
 import { escapeHtml, showToast, copyToClipboard, formatCurrency } from '../utils/ui.js';
 import { iconSvg } from '../utils/icons.js';
 import { openQrModal } from '../utils/portalMedia.js';
+import { renderDomainAppSection, bindDomainAppSection } from '../components/domainAppHub.js';
 
 export function renderResourcesPage(container, params = {}) {
   let activeLevel = params.level ? normalizeLevelName(params.level) : 'Tất cả';
@@ -42,10 +43,12 @@ export function renderResourcesPage(container, params = {}) {
   let filterFormat = 'Tất cả';
   let filterAuthor = 'Tất cả';
   let filterPrice = 'Tất cả';
-  let searchQ = '';
+  let searchQ = params.q || '';
   let sortBy = 'newest';
   let viewMode = 'grid'; // 'grid' | 'list'
   let showAdvancedFilters = false;
+  let mobileSidebarOpen = false;
+  let showAllFacetSubjects = false;
   let quotaInfo = null;
   let openedAutoAction = false;
 
@@ -130,8 +133,39 @@ export function renderResourcesPage(container, params = {}) {
     });
 
     const countByLevel = (lvlName) => visiblePool.filter((r) => normalizeLevelName(r.level) === lvlName).length;
-    const countByGrade = (lvlName, gr) => visiblePool.filter((r) => normalizeLevelName(r.level) === lvlName && r.grade === gr).length;
+    const countByGrade = (lvlName, gr) => visiblePool.filter((r) => (lvlName === 'Tất cả' || normalizeLevelName(r.level) === lvlName) && r.grade === gr).length;
+    const countBySubject = (sb) => visiblePool.filter((r) => {
+      if (activeLevel !== 'Tất cả' && normalizeLevelName(r.level) !== activeLevel) return false;
+      if (activeGrade !== 'Tất cả' && (r.grade || '') !== activeGrade) return false;
+      return (r.subject || '') === sb;
+    }).length;
+    const countByType = (tp) => visiblePool.filter((r) => {
+      if (activeLevel !== 'Tất cả' && normalizeLevelName(r.level) !== activeLevel) return false;
+      return (r.resourceType || r.format || '') === tp;
+    }).length;
+    const countFree = visiblePool.filter((r) => (activeLevel === 'Tất cả' || normalizeLevelName(r.level) === activeLevel) && !r.isPaid).length;
+    const countPaid = visiblePool.filter((r) => (activeLevel === 'Tất cả' || normalizeLevelName(r.level) === activeLevel) && r.isPaid).length;
     const pendingCount = allRaw.filter((r) => r.status === 'pending').length;
+
+    // Sort subjects so those with real items appear first in sidebar
+    const sortedSidebarSubjects = [...subjectOptions].sort((a, b) => countBySubject(b) - countBySubject(a));
+    const sidebarSubjectsToShow = showAllFacetSubjects ? sortedSidebarSubjects : sortedSidebarSubjects.slice(0, 8);
+    // Show resource types that have items plus top core types
+    const sidebarTypes = [...RESOURCE_TYPES].sort((a, b) => countByType(b) - countByType(a)).slice(0, 8);
+    const activeFilterCount = [
+      activeLevel !== 'Tất cả',
+      activeGrade !== 'Tất cả',
+      activeSubject !== 'Tất cả',
+      filterType !== 'Tất cả',
+      filterPrice !== 'Tất cả',
+      filterBook !== 'Tất cả',
+      filterSemester !== 'Tất cả',
+      filterWeek !== 'Tất cả',
+      filterTopic !== 'Tất cả',
+      filterFormat !== 'Tất cả',
+      filterAuthor !== 'Tất cả',
+      Boolean(normQ)
+    ].filter(Boolean).length;
 
     container.innerHTML = `
       <div class="container res-hub-page">
@@ -157,6 +191,12 @@ export function renderResourcesPage(container, params = {}) {
         </section>
 
         <div id="res-quota-banner">${renderQuotaBannerHtml(quotaInfo)}</div>
+
+        ${renderDomainAppSection({
+          category: 'Kho Học liệu & Video',
+          title: 'Kho Link App & Ứng dụng ngoài — Kho Học liệu Số',
+          subtitle: 'Các ứng dụng học liệu trực tuyến, kho Google Drive, Canva, Video và Mã QR do Quản trị viên (Admin) tải lên.'
+        })}
 
         <!-- 4 THẺ CẤP HỌC LỚN CÓ HÌNH ẢNH MINH HỌA 3D -->
         <section class="mb-3" id="res-4-levels">
@@ -234,103 +274,217 @@ export function renderResourcesPage(container, params = {}) {
           </section>
         ` : ''}
 
-        <!-- THANH TÌM KIẾM LỚN & BỘ LỌC ĐẦY ĐỦ 12 TIÊU CHÍ + SẮP XẾP + LƯỚI/DANH SÁCH -->
-        <section class="card mb-3" style="border:2px solid var(--border-orange);border-radius:18px;">
-          <div class="flex flex-wrap gap-2 items-center mb-2">
-            <div class="search-input-wrap" style="flex:1;min-width:260px;">
-              <input type="search" id="res-search" class="form-control" style="font-size:17px;padding:12px 16px;" value="${escapeHtml(searchQ)}" placeholder="Tìm kiếm giáo án, bài giảng, đề thi, trò chơi..." />
-            </div>
-            <select id="res-sort" class="form-select" style="width:190px;" aria-label="Sắp xếp học liệu">
-              <option value="newest" ${sortBy === 'newest' ? 'selected' : ''}>Sắp xếp: Mới nhất</option>
-              <option value="oldest" ${sortBy === 'oldest' ? 'selected' : ''}>Sắp xếp: Cũ nhất</option>
-              <option value="az" ${sortBy === 'az' ? 'selected' : ''}>Sắp xếp: Tên A–Z</option>
-              <option value="views" ${sortBy === 'views' ? 'selected' : ''}>Xem nhiều nhất</option>
-              <option value="downloads" ${sortBy === 'downloads' ? 'selected' : ''}>Tải nhiều nhất</option>
-            </select>
-            <div class="flex gap-1">
-              <button type="button" class="btn ${viewMode === 'grid' ? 'btn-primary' : 'btn-secondary'} btn-sm" id="res-view-grid" title="Chế độ dạng lưới">▦ Lưới</button>
-              <button type="button" class="btn ${viewMode === 'list' ? 'btn-primary' : 'btn-secondary'} btn-sm" id="res-view-list" title="Chế độ dạng danh sách">☰ Danh sách</button>
-            </div>
-            <button type="button" class="btn btn-gold btn-sm" id="res-toggle-adv">${showAdvancedFilters ? '▲ Thu gọn bộ lọc' : '▼ Mở rộng 12 bộ lọc'}</button>
-          </div>
+        <!-- BỐ CỤC 2 CỘT CHUYÊN NGHIỆP: CỘT LỌC ĐẾM SỐ TRỰC TIẾP BÊN TRÁI + LƯỚI THẺ BÊN PHẢI -->
+        <button type="button" id="res-mobile-sidebar-btn" class="btn btn-gold res-mobile-filter-toggle">
+          <span>${iconSvg('filter', 16)} Bộ lọc nhanh Cấp · Lớp · Môn ${activeFilterCount ? `(${activeFilterCount} đang lọc)` : ''}</span>
+          <span>${mobileSidebarOpen ? '▲ Thu gọn' : '▼ Mở bộ lọc'}</span>
+        </button>
 
-          <!-- HÀNG LỌC NHANH -->
-          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(165px,1fr));gap:8px;">
-            <select id="rf-level" class="form-select">
-              <option value="Tất cả">Cấp học: Tất cả</option>
-              ${levels.map((l) => `<option value="${escapeHtml(l.name)}" ${activeLevel === l.name ? 'selected' : ''}>${escapeHtml(l.name)}</option>`).join('')}
-            </select>
-            <select id="rf-grade" class="form-select">
-              <option value="Tất cả">Lớp / Độ tuổi: Tất cả</option>
-              ${gradeOptions.map((g) => `<option value="${escapeHtml(g)}" ${activeGrade === g ? 'selected' : ''}>${escapeHtml(g)}</option>`).join('')}
-            </select>
-            <select id="rf-subject" class="form-select">
-              <option value="Tất cả">Môn / Lĩnh vực: Tất cả</option>
-              ${subjectOptions.map((sb) => `<option value="${escapeHtml(sb)}" ${activeSubject === sb ? 'selected' : ''}>${escapeHtml(sb)}</option>`).join('')}
-            </select>
-            <select id="rf-type" class="form-select">
-              <option value="Tất cả">Loại học liệu (28): Tất cả</option>
-              ${RESOURCE_TYPES.map((t) => `<option value="${escapeHtml(t)}" ${filterType === t ? 'selected' : ''}>${escapeHtml(t)}</option>`).join('')}
-            </select>
-            <select id="rf-price" class="form-select">
-              <option value="Tất cả" ${filterPrice === 'Tất cả' ? 'selected' : ''}>Phí: Tất cả</option>
-              <option value="Miễn phí" ${filterPrice === 'Miễn phí' ? 'selected' : ''}>Miễn phí</option>
-              <option value="Trả phí" ${filterPrice === 'Trả phí' ? 'selected' : ''}>Trả phí</option>
-            </select>
-          </div>
-
-          ${showAdvancedFilters ? `
-            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(165px,1fr));gap:8px;margin-top:8px;padding-top:10px;border-top:1px dashed var(--border-subtle);">
-              <select id="rf-book" class="form-select">
-                <option value="Tất cả">Bộ sách: Tất cả</option>
-                ${BOOK_SERIES_OPTIONS.map((b) => `<option value="${escapeHtml(b)}" ${filterBook === b ? 'selected' : ''}>${escapeHtml(b)}</option>`).join('')}
-              </select>
-              <select id="rf-sem" class="form-select">
-                <option value="Tất cả">Học kỳ: Tất cả</option>
-                ${SEMESTER_OPTIONS.map((sm) => `<option value="${escapeHtml(sm)}" ${filterSemester === sm ? 'selected' : ''}>${escapeHtml(sm)}</option>`).join('')}
-              </select>
-              <select id="rf-week" class="form-select">
-                <option value="Tất cả">Tuần học: Tất cả</option>
-                ${WEEK_OPTIONS.map((w) => `<option value="${escapeHtml(w)}" ${filterWeek === w ? 'selected' : ''}>${escapeHtml(w)}</option>`).join('')}
-              </select>
-              <select id="rf-topic" class="form-select">
-                <option value="Tất cả">Chủ đề: Tất cả</option>
-                ${topicOptions.map((tp) => `<option value="${escapeHtml(tp)}" ${filterTopic === tp ? 'selected' : ''}>${escapeHtml(tp)}</option>`).join('')}
-              </select>
-              <select id="rf-format" class="form-select">
-                <option value="Tất cả">Định dạng tệp: Tất cả</option>
-                ${formatOptions.map((f) => `<option value="${escapeHtml(f)}" ${filterFormat === f ? 'selected' : ''}>${escapeHtml(f)}</option>`).join('')}
-              </select>
-              <select id="rf-author" class="form-select">
-                <option value="Tất cả">Tác giả: Tất cả</option>
-                ${authorOptions.map((a) => `<option value="${escapeHtml(a)}" ${filterAuthor === a ? 'selected' : ''}>${escapeHtml(a)}</option>`).join('')}
-              </select>
+        <div class="res-catalog-shell">
+          <!-- CỘT TRÁI: SIDEBAR BỘ LỌC CÓ SỐ ĐẾM THỰC TẾ -->
+          <aside class="res-sidebar ${mobileSidebarOpen ? 'open-mobile' : ''}" aria-label="Bộ lọc kho học liệu">
+            <div class="res-facet-group">
+              <div class="res-facet-title">
+                <span>${iconSvg('layers', 15)} Cấp học</span>
+                ${activeFilterCount ? `<button type="button" class="btn btn-ghost btn-sm" id="res-side-reset" style="padding:2px 6px;font-size:12.5px;">Xóa lọc</button>` : ''}
+              </div>
+              <div class="res-facet-list">
+                <button type="button" class="res-facet-btn ${activeLevel === 'Tất cả' ? 'active' : ''}" data-flevel="Tất cả">
+                  <span>Tất cả cấp học</span>
+                  <span class="res-facet-count">${visiblePool.length}</span>
+                </button>
+                ${levels.map((l) => `
+                  <button type="button" class="res-facet-btn ${activeLevel === l.name ? 'active' : ''}" data-flevel="${escapeHtml(l.name)}">
+                    <span>${escapeHtml(l.name)}</span>
+                    <span class="res-facet-count">${countByLevel(l.name)}</span>
+                  </button>
+                `).join('')}
+              </div>
             </div>
-          ` : ''}
 
-          <div class="flex justify-between items-center flex-wrap gap-2 mt-2" style="font-size:15px;">
-            <span class="text-muted">Hiển thị <strong>${filtered.length}</strong> / ${visiblePool.length} học liệu phù hợp.</span>
-            <button type="button" class="btn btn-ghost btn-sm" id="res-reset-filters">↺ Xóa toàn bộ bộ lọc</button>
-          </div>
-        </section>
-
-        <!-- DANH SÁCH THẺ HỌC LIỆU (LƯỚI HOẶC DANH SÁCH) -->
-        ${filtered.length ? `
-          <div class="${viewMode === 'list' ? 'res-list-stack' : 'grid-3'}" id="res-cards-grid">
-            ${filtered.map((r) => renderResourceCard(r, taxonomy, admin, viewMode)).join('')}
-          </div>
-        ` : `
-          <div class="card text-center" style="border:2px dashed var(--border-orange);border-radius:18px;padding:34px 16px;">
-            <div style="font-size:20px;font-weight:700;color:var(--orange-700);margin-bottom:6px;">Chưa có học liệu phù hợp với bộ lọc đang chọn</div>
-            <p class="text-muted mb-3">Bạn có thể bấm <strong>Xóa bộ lọc</strong> để xem toàn bộ kho hoặc bấm <strong>+ Tải học liệu lên</strong> để bổ sung ngay vào thư mục này.</p>
-            <div class="flex gap-2 justify-center flex-wrap">
-              <button type="button" class="btn btn-secondary btn-sm" id="res-empty-reset">Xem tất cả học liệu</button>
-              <button type="button" class="btn btn-primary btn-sm" id="res-empty-upload">${iconSvg('upload', 15)} + Tải học liệu lên thư mục này</button>
+            <div class="res-facet-group">
+              <div class="res-facet-title"><span>📂 ${escapeHtml(selectedLevelObj?.gradeLabel || 'Lớp / Độ tuổi')}</span></div>
+              <div class="res-facet-list">
+                <button type="button" class="res-facet-btn ${activeGrade === 'Tất cả' ? 'active' : ''}" data-fgrade="Tất cả">
+                  <span>Tất cả lớp / độ tuổi</span>
+                  <span class="res-facet-count">${activeLevel === 'Tất cả' ? visiblePool.length : countByLevel(activeLevel)}</span>
+                </button>
+                ${gradeOptions.map((gr) => `
+                  <button type="button" class="res-facet-btn ${activeGrade === gr ? 'active' : ''}" data-fgrade="${escapeHtml(gr)}">
+                    <span>${escapeHtml(gr)}</span>
+                    <span class="res-facet-count">${countByGrade(activeLevel, gr)}</span>
+                  </button>
+                `).join('')}
+              </div>
             </div>
+
+            <div class="res-facet-group">
+              <div class="res-facet-title"><span>📚 ${escapeHtml(selectedLevelObj?.subjectLabel || 'Môn / Lĩnh vực')}</span></div>
+              <div class="res-facet-list">
+                <button type="button" class="res-facet-btn ${activeSubject === 'Tất cả' ? 'active' : ''}" data-fsubj="Tất cả">
+                  <span>Tất cả môn học</span>
+                  <span class="res-facet-count">${filtered.length}</span>
+                </button>
+                ${sidebarSubjectsToShow.map((sb) => `
+                  <button type="button" class="res-facet-btn ${activeSubject === sb ? 'active' : ''}" data-fsubj="${escapeHtml(sb)}">
+                    <span>${escapeHtml(sb)}</span>
+                    <span class="res-facet-count">${countBySubject(sb)}</span>
+                  </button>
+                `).join('')}
+                ${sortedSidebarSubjects.length > 8 ? `
+                  <button type="button" id="res-side-more-subj" class="btn btn-ghost btn-sm mt-1" style="font-size:13.5px;justify-content:center;">
+                    ${showAllFacetSubjects ? '▲ Thu gọn danh sách môn' : `▼ Xem thêm ${sortedSidebarSubjects.length - 8} môn...`}
+                  </button>
+                ` : ''}
+              </div>
+            </div>
+
+            <div class="res-facet-group">
+              <div class="res-facet-title"><span>🏷️ Trạng thái phí</span></div>
+              <div class="res-facet-list">
+                <button type="button" class="res-facet-btn ${filterPrice === 'Tất cả' ? 'active' : ''}" data-fprice="Tất cả">
+                  <span>Tất cả</span>
+                  <span class="res-facet-count">${countFree + countPaid}</span>
+                </button>
+                <button type="button" class="res-facet-btn ${filterPrice === 'Miễn phí' ? 'active' : ''}" data-fprice="Miễn phí">
+                  <span>Miễn phí</span>
+                  <span class="res-facet-count">${countFree}</span>
+                </button>
+                <button type="button" class="res-facet-btn ${filterPrice === 'Trả phí' ? 'active' : ''}" data-fprice="Trả phí">
+                  <span>Gói nâng cao / Trả phí</span>
+                  <span class="res-facet-count">${countPaid}</span>
+                </button>
+              </div>
+            </div>
+
+            <div class="res-facet-group">
+              <div class="res-facet-title"><span>📄 Nhóm học liệu tiêu biểu</span></div>
+              <div class="res-facet-list">
+                <button type="button" class="res-facet-btn ${filterType === 'Tất cả' ? 'active' : ''}" data-ftype="Tất cả">
+                  <span>Tất cả 28 nhóm</span>
+                  <span class="res-facet-count">${activeLevel === 'Tất cả' ? visiblePool.length : countByLevel(activeLevel)}</span>
+                </button>
+                ${sidebarTypes.map((tp) => `
+                  <button type="button" class="res-facet-btn ${filterType === tp ? 'active' : ''}" data-ftype="${escapeHtml(tp)}">
+                    <span>${escapeHtml(tp)}</span>
+                    <span class="res-facet-count">${countByType(tp)}</span>
+                  </button>
+                `).join('')}
+              </div>
+            </div>
+          </aside>
+
+          <!-- CỘT PHẢI: TỔNG QUAN KHO + TÌM KIẾM + LƯỚI THẺ 3 CỘT -->
+          <div class="res-main-col">
+            <!-- THANH TỔNG QUAN KHO HỌC LIỆU -->
+            <div class="res-inventory-bar">
+              <div style="font-size:15.5px;">
+                <strong style="color:var(--orange-800);">Tổng quan kho:</strong> Đang hiển thị <strong>${filtered.length}</strong> / <strong>${visiblePool.length}</strong> học liệu đang phát hành
+                ${activeLevel !== 'Tất cả' ? ` · <span class="badge badge-featured">${escapeHtml(activeLevel)}</span>` : ''}
+                ${activeGrade !== 'Tất cả' ? ` <span class="badge badge-free">${escapeHtml(activeGrade)}</span>` : ''}
+                ${activeSubject !== 'Tất cả' ? ` <span class="badge badge-new">${escapeHtml(activeSubject)}</span>` : ''}
+              </div>
+              <div class="flex gap-1 items-center">
+                ${activeFilterCount ? `<button type="button" class="btn btn-secondary btn-sm" id="res-reset-filters">↺ Xóa bộ lọc (${activeFilterCount})</button>` : `<button type="button" class="btn btn-ghost btn-sm" id="res-reset-filters">↺ Làm mới</button>`}
+              </div>
+            </div>
+
+            <!-- THANH TÌM KIẾM LỚN & BỘ LỌC ĐẦY ĐỦ 12 TIÊU CHÍ + SẮP XẾP + LƯỚI/DANH SÁCH -->
+            <section class="card mb-3" style="border:2px solid var(--border-orange);border-radius:18px;padding:16px;">
+              <div class="flex flex-wrap gap-2 items-center mb-2">
+                <div class="search-input-wrap" style="flex:1;min-width:220px;">
+                  <input type="search" id="res-search" class="form-control" style="font-size:16.5px;padding:10px 14px;" value="${escapeHtml(searchQ)}" placeholder="Tìm kiếm giáo án, bài giảng, đề thi, trò chơi..." />
+                </div>
+                <select id="res-sort" class="form-select" style="width:180px;" aria-label="Sắp xếp học liệu">
+                  <option value="newest" ${sortBy === 'newest' ? 'selected' : ''}>Sắp xếp: Mới nhất</option>
+                  <option value="oldest" ${sortBy === 'oldest' ? 'selected' : ''}>Sắp xếp: Cũ nhất</option>
+                  <option value="az" ${sortBy === 'az' ? 'selected' : ''}>Sắp xếp: Tên A–Z</option>
+                  <option value="views" ${sortBy === 'views' ? 'selected' : ''}>Xem nhiều nhất</option>
+                  <option value="downloads" ${sortBy === 'downloads' ? 'selected' : ''}>Tải nhiều nhất</option>
+                </select>
+                <div class="flex gap-1">
+                  <button type="button" class="btn ${viewMode === 'grid' ? 'btn-primary' : 'btn-secondary'} btn-sm" id="res-view-grid" title="Chế độ dạng lưới">▦ Lưới</button>
+                  <button type="button" class="btn ${viewMode === 'list' ? 'btn-primary' : 'btn-secondary'} btn-sm" id="res-view-list" title="Chế độ dạng danh sách">☰ Danh sách</button>
+                </div>
+                <button type="button" class="btn btn-gold btn-sm" id="res-toggle-adv">${showAdvancedFilters ? '▲ Thu gọn 12 bộ lọc' : '▼ 12 bộ lọc chi tiết'}</button>
+              </div>
+
+              <!-- HÀNG LỌC NHANH (ĐỒNG BỘ VỚI SIDEBAR) -->
+              <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:8px;">
+                <select id="rf-level" class="form-select">
+                  <option value="Tất cả">Cấp học: Tất cả</option>
+                  ${levels.map((l) => `<option value="${escapeHtml(l.name)}" ${activeLevel === l.name ? 'selected' : ''}>${escapeHtml(l.name)} (${countByLevel(l.name)})</option>`).join('')}
+                </select>
+                <select id="rf-grade" class="form-select">
+                  <option value="Tất cả">Lớp / Độ tuổi: Tất cả</option>
+                  ${gradeOptions.map((g) => `<option value="${escapeHtml(g)}" ${activeGrade === g ? 'selected' : ''}>${escapeHtml(g)}</option>`).join('')}
+                </select>
+                <select id="rf-subject" class="form-select">
+                  <option value="Tất cả">Môn / Lĩnh vực: Tất cả</option>
+                  ${subjectOptions.map((sb) => `<option value="${escapeHtml(sb)}" ${activeSubject === sb ? 'selected' : ''}>${escapeHtml(sb)}</option>`).join('')}
+                </select>
+                <select id="rf-type" class="form-select">
+                  <option value="Tất cả">Loại học liệu (28)</option>
+                  ${RESOURCE_TYPES.map((t) => `<option value="${escapeHtml(t)}" ${filterType === t ? 'selected' : ''}>${escapeHtml(t)}</option>`).join('')}
+                </select>
+                <select id="rf-price" class="form-select">
+                  <option value="Tất cả" ${filterPrice === 'Tất cả' ? 'selected' : ''}>Phí: Tất cả</option>
+                  <option value="Miễn phí" ${filterPrice === 'Miễn phí' ? 'selected' : ''}>Miễn phí</option>
+                  <option value="Trả phí" ${filterPrice === 'Trả phí' ? 'selected' : ''}>Trả phí</option>
+                </select>
+              </div>
+
+              ${showAdvancedFilters ? `
+                <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin-top:8px;padding-top:10px;border-top:1px dashed var(--border-subtle);">
+                  <select id="rf-book" class="form-select">
+                    <option value="Tất cả">Bộ sách: Tất cả</option>
+                    ${BOOK_SERIES_OPTIONS.map((b) => `<option value="${escapeHtml(b)}" ${filterBook === b ? 'selected' : ''}>${escapeHtml(b)}</option>`).join('')}
+                  </select>
+                  <select id="rf-sem" class="form-select">
+                    <option value="Tất cả">Học kỳ: Tất cả</option>
+                    ${SEMESTER_OPTIONS.map((sm) => `<option value="${escapeHtml(sm)}" ${filterSemester === sm ? 'selected' : ''}>${escapeHtml(sm)}</option>`).join('')}
+                  </select>
+                  <select id="rf-week" class="form-select">
+                    <option value="Tất cả">Tuần học: Tất cả</option>
+                    ${WEEK_OPTIONS.map((w) => `<option value="${escapeHtml(w)}" ${filterWeek === w ? 'selected' : ''}>${escapeHtml(w)}</option>`).join('')}
+                  </select>
+                  <select id="rf-topic" class="form-select">
+                    <option value="Tất cả">Chủ đề: Tất cả</option>
+                    ${topicOptions.map((tp) => `<option value="${escapeHtml(tp)}" ${filterTopic === tp ? 'selected' : ''}>${escapeHtml(tp)}</option>`).join('')}
+                  </select>
+                  <select id="rf-format" class="form-select">
+                    <option value="Tất cả">Định dạng tệp: Tất cả</option>
+                    ${formatOptions.map((f) => `<option value="${escapeHtml(f)}" ${filterFormat === f ? 'selected' : ''}>${escapeHtml(f)}</option>`).join('')}
+                  </select>
+                  <select id="rf-author" class="form-select">
+                    <option value="Tất cả">Tác giả: Tất cả</option>
+                    ${authorOptions.map((a) => `<option value="${escapeHtml(a)}" ${filterAuthor === a ? 'selected' : ''}>${escapeHtml(a)}</option>`).join('')}
+                  </select>
+                </div>
+              ` : ''}
+            </section>
+
+            <!-- DANH SÁCH THẺ HỌC LIỆU (LƯỚI 3 CỘT HOẶC DANH SÁCH) -->
+            ${filtered.length ? `
+              <div class="${viewMode === 'list' ? 'res-list-stack' : 'res-grid-3'}" id="res-cards-grid">
+                ${filtered.map((r) => renderResourceCard(r, taxonomy, admin, viewMode)).join('')}
+              </div>
+            ` : `
+              <div class="card text-center" style="border:2px dashed var(--border-orange);border-radius:18px;padding:34px 16px;">
+                <div style="font-size:20px;font-weight:700;color:var(--orange-700);margin-bottom:6px;">Chưa có học liệu phù hợp với bộ lọc đang chọn</div>
+                <p class="text-muted mb-3">Bạn có thể bấm <strong>Xóa bộ lọc</strong> để xem toàn bộ kho hoặc bấm <strong>+ Tải học liệu lên</strong> để bổ sung ngay vào thư mục này.</p>
+                <div class="flex gap-2 justify-center flex-wrap">
+                  <button type="button" class="btn btn-secondary btn-sm" id="res-empty-reset">Xem tất cả học liệu</button>
+                  <button type="button" class="btn btn-primary btn-sm" id="res-empty-upload">${iconSvg('upload', 15)} + Tải học liệu lên thư mục này</button>
+                </div>
+              </div>
+            `}
           </div>
-        `}
+        </div>
       </div>
     `;
+
+    bindDomainAppSection(container, { category: 'Kho Học liệu & Video', onChanged: render });
 
     // Wire events
     const triggerUpload = (focusFiles = false) => {
@@ -411,6 +565,49 @@ export function renderResourcesPage(container, params = {}) {
     };
     container.querySelector('#res-reset-filters')?.addEventListener('click', resetAllFilters);
     container.querySelector('#res-empty-reset')?.addEventListener('click', resetAllFilters);
+    container.querySelector('#res-side-reset')?.addEventListener('click', resetAllFilters);
+
+    // Sidebar faceted filter bindings
+    container.querySelector('#res-mobile-sidebar-btn')?.addEventListener('click', () => {
+      mobileSidebarOpen = !mobileSidebarOpen;
+      render();
+    });
+    container.querySelector('#res-side-more-subj')?.addEventListener('click', () => {
+      showAllFacetSubjects = !showAllFacetSubjects;
+      render();
+    });
+    container.querySelectorAll('[data-flevel]').forEach((b) => {
+      b.addEventListener('click', () => {
+        activeLevel = b.dataset.flevel;
+        activeGrade = 'Tất cả';
+        activeSubject = 'Tất cả';
+        render();
+      });
+    });
+    container.querySelectorAll('[data-fgrade]').forEach((b) => {
+      b.addEventListener('click', () => {
+        activeGrade = b.dataset.fgrade;
+        render();
+      });
+    });
+    container.querySelectorAll('[data-fsubj]').forEach((b) => {
+      b.addEventListener('click', () => {
+        activeSubject = b.dataset.fsubj;
+        render();
+      });
+    });
+    container.querySelectorAll('[data-fprice]').forEach((b) => {
+      b.addEventListener('click', () => {
+        filterPrice = b.dataset.fprice;
+        render();
+      });
+    });
+    container.querySelectorAll('[data-ftype]').forEach((b) => {
+      b.addEventListener('click', () => {
+        filterType = b.dataset.ftype;
+        render();
+      });
+    });
 
     // Card actions (User + Admin)
     const findRes = (id) => (store.getState().resources || []).find((x) => x.id === id);

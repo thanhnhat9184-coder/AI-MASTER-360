@@ -22,7 +22,8 @@ class SupabaseService {
     const globalCfg = (typeof window !== 'undefined' && window.EDU_AI_PRO_PUBLIC_CONFIG) || {};
     const url = (cfg.supabaseUrl || globalCfg.supabaseUrl || '').trim().replace(/\/+$/, '');
     const anonKey = (cfg.supabaseAnonKey || globalCfg.supabaseAnonKey || '').trim();
-    const mode = cfg.supabaseUrl ? (cfg.mode || 'supabase') : (url && anonKey ? 'supabase' : (cfg.mode || 'localStorage'));
+    const hasPublicConfig = Boolean((globalCfg.supabaseUrl || '').trim() && (globalCfg.supabaseAnonKey || '').trim());
+    const mode = hasPublicConfig ? 'supabase' : (cfg.supabaseUrl ? (cfg.mode || 'supabase') : (url && anonKey ? 'supabase' : (cfg.mode || 'localStorage')));
     return {
       url,
       anonKey,
@@ -67,7 +68,7 @@ class SupabaseService {
     const { url } = this.getConfig();
     if (!url) throw new Error('Chưa cấu hình Supabase Project URL.');
     const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
-    const timeoutMs = options.timeoutMs || 15000;
+    const timeoutMs = options.timeoutMs || 45000;
     const timer = controller ? setTimeout(() => controller.abort(), timeoutMs) : null;
     let res;
     try {
@@ -78,7 +79,7 @@ class SupabaseService {
       });
     } catch (err) {
       if (err?.name === 'AbortError') {
-        throw new Error('Kết nối tới máy chủ Supabase quá thời gian chờ (15 giây). Vui lòng thử tải lại trang.');
+        throw new Error('Kết nối tới máy chủ Supabase quá thời gian chờ (45 giây). Vui lòng kiểm tra mạng và thử lại.');
       }
       throw err;
     } finally {
@@ -252,6 +253,11 @@ class SupabaseService {
     });
   }
 
+  async adminListRecentOrders() {
+    if (!this.isConfigured() || !this.getSession()?.access_token) return [];
+    return await this._fetchJson('/rest/v1/orders?select=*&order=created_at.desc&limit=15', { method: 'GET', timeoutMs: 30000 });
+  }
+
   _mapToolFromCloud(t) {
     return {
       id: t.id, name: t.name, titleColor: t.title_color || '#DC2626', avatarUrl: t.avatar_url || './assets/images/logo.nhat.jpg',
@@ -310,9 +316,9 @@ class SupabaseService {
     if (!this.isConfigured()) return { ok: false, changed: false };
     try {
       const [tools, resources, settingsRows] = await Promise.all([
-        this._fetchJson('/rest/v1/tools?select=*&order=sort_order.asc', { method: 'GET', timeoutMs: 10000 }).catch(() => null),
-        this._fetchJson('/rest/v1/resources?select=*&order=updated_at.desc', { method: 'GET', timeoutMs: 10000 }).catch(() => null),
-        this._fetchJson('/rest/v1/site_settings?id=eq.main&select=*', { method: 'GET', timeoutMs: 10000 }).catch(() => null)
+        this._fetchJson('/rest/v1/tools?select=*&order=sort_order.asc', { method: 'GET', timeoutMs: 35000 }).catch(() => null),
+        this._fetchJson('/rest/v1/resources?select=*&order=updated_at.desc', { method: 'GET', timeoutMs: 35000 }).catch(() => null),
+        this._fetchJson('/rest/v1/site_settings?id=eq.main&select=*', { method: 'GET', timeoutMs: 35000 }).catch(() => null)
       ]);
       let changed = false;
       store.update((s) => {
@@ -333,9 +339,14 @@ class SupabaseService {
           if (cloudCfg.resourceTaxonomy && Array.isArray(cloudCfg.resourceTaxonomy.levels) && cloudCfg.resourceTaxonomy.levels.length) {
             s.resourceTaxonomy = cloudCfg.resourceTaxonomy;
           }
+          if (Array.isArray(cloudCfg.announcements)) {
+            s.announcements = cloudCfg.announcements.filter((a) => a && !['ann-1', 'ann-2', 'ann-3'].includes(a.id));
+          }
           s.siteConfig = {
             ...s.siteConfig,
             ...cloudCfg,
+            // Preserve Portal Cover Mode unless explicitly toggled in cloud settings
+            portalCoverMode: cloudCfg.portalCoverMode !== undefined ? cloudCfg.portalCoverMode : s.siteConfig.portalCoverMode,
             // Always preserve active cloudDbConfig so we never accidentally disconnect
             cloudDbConfig: s.siteConfig.cloudDbConfig
           };
@@ -462,7 +473,7 @@ class SupabaseService {
   async adminSaveSiteSettings() {
     if (!this.isConfigured() || !this.getSession()?.access_token) return { ok: false, localOnly: true };
     const s = store.getState();
-    const configPayload = { ...s.siteConfig, resourceTaxonomy: s.resourceTaxonomy };
+    const configPayload = { ...s.siteConfig, resourceTaxonomy: s.resourceTaxonomy, announcements: s.announcements || [] };
     await this._fetchJson('/rest/v1/site_settings', {
       method: 'POST',
       headers: { Prefer: 'resolution=merge-duplicates' },

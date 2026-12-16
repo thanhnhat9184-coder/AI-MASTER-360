@@ -123,8 +123,8 @@ export function renderToolCard(tool) {
       </div>
       <div class="tool-actions">
         <button type="button" class="btn btn-primary btn-sm btn-start" data-action="start-tool" data-id="${escapeHtml(tool.id)}">${iconSvg(extLink ? 'external' : 'play', 15)} ${startLabel}</button>
-        ${hasQr ? `<button type="button" class="btn btn-gold btn-sm" data-action="qr-tool" data-id="${escapeHtml(tool.id)}" title="Hiển thị Mã QR truy cập nhanh">${iconSvg('qrCode', 15)} QR</button>` : ''}
-        ${vidLink ? `<button type="button" class="btn btn-secondary btn-sm" data-action="video-tool" data-id="${escapeHtml(tool.id)}" title="Xem Video hướng dẫn / học liệu">${iconSvg('video', 15)} Video</button>` : `<button type="button" class="btn btn-secondary btn-sm" data-action="guide-tool" data-id="${escapeHtml(tool.id)}" title="Xem mẫu thực tế & hướng dẫn sử dụng">${iconSvg('eye', 15)} Xem mẫu</button>`}
+        ${hasQr ? `<button type="button" class="btn btn-gold btn-sm" data-action="qr-tool" data-id="${escapeHtml(tool.id)}" title="Hiển thị Mã QR truy cập nhanh">${iconSvg('qrCode', 15)} Mã QR</button>` : ''}
+        ${vidLink ? `<button type="button" class="btn btn-secondary btn-sm" data-action="video-tool" data-id="${escapeHtml(tool.id)}" title="Xem Video hướng dẫn / học liệu">${iconSvg('video', 15)} Video</button>` : (!hasQr ? `<button type="button" class="btn btn-secondary btn-sm" data-action="guide-tool" data-id="${escapeHtml(tool.id)}" title="Xem mẫu thực tế & hướng dẫn sử dụng">${iconSvg('eye', 15)} Xem mẫu</button>` : '')}
         <button type="button" class="tool-icon-action ${isFav ? 'favorited' : ''}" data-action="fav-tool" data-id="${escapeHtml(tool.id)}" title="${isFav ? 'Bỏ yêu thích' : 'Lưu yêu thích'}" aria-label="Lưu yêu thích">${isFav ? iconSvg('heartFilled', 17) : iconSvg('heart', 17)}</button>
         <button type="button" class="tool-icon-action" data-action="share-tool" data-id="${escapeHtml(tool.id)}" title="Chia sẻ đường dẫn" aria-label="Chia sẻ đường dẫn">${iconSvg('share', 17)}</button>
       </div>

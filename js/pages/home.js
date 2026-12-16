@@ -15,17 +15,22 @@ import { exportWordDoc } from '../utils/export.js';
 import { exportPlainDocx } from '../utils/docx.js';
 import { getPrimaryExternalLink, getItemVideoUrl, openQrModal, openVideoModal } from '../utils/portalMedia.js';
 import { openUpgradeModal } from '../components/pricingModal.js';
+import { normalizeLevelName } from '../data/resourceTaxonomy.js';
+import { isAppLinkAdmin, openAdminAppLinkModal } from '../components/domainAppHub.js';
 
 function renderCoverPortalHome(container, state, publishedCustomTools) {
   let filterCat = 'Tất cả';
   let searchQ = '';
-  const { siteConfig, resources, announcements, user } = state;
-  const isAdmin = user?.signedIn && user?.role === 'admin';
+  let showAllCoverItems = false;
+  const { siteConfig, resources, announcements } = state;
+  const isAdmin = isAppLinkAdmin();
   const mCfg = siteConfig.membershipConfig || {};
 
+  const publishedRes = (resources || []).filter((r) => (r.status || 'published') === 'published');
+  const countLvlRes = (lvl) => publishedRes.filter((r) => normalizeLevelName(r.level) === lvl).length;
+
   // Build unified Link · QR · Video items from Admin-published customTools + Resources
-  const resourceCoverCards = (resources || [])
-    .filter((r) => r.status !== 'draft')
+  const resourceCoverCards = publishedRes
     .map((r) => ({
       id: r.id,
       name: r.title,
@@ -33,16 +38,16 @@ function renderCoverPortalHome(container, state, publishedCustomTools) {
       category: 'Kho Học liệu & Video',
       level: r.level,
       format: r.format,
-      avatarUrl: './assets/images/logo.nhat.jpg',
+      avatarUrl: r.coverUrl || './assets/images/logo.nhat.jpg',
       titleColor: '#C2410C',
-      websiteUrl: /^https?:\/\//i.test(r.url || '') ? r.url : '',
+      websiteUrl: r.links?.[0]?.url || (/^https?:\/\//i.test(r.url || '') ? r.url : ''),
       youtubeUrl: r.videoUrl || (/youtu\.?be|drive\.google\.com\/file/i.test(r.url || '') ? r.url : ''),
       qrImageUrl: r.qrImageUrl || '',
-      route: !/^https?:\/\//i.test(r.url || '') ? (r.url || '#kho-hoc-lieu') : '',
-      externalUrl: /^https?:\/\//i.test(r.url || '') ? r.url : '',
-      toolKind: /^https?:\/\//i.test(r.url || '') ? 'external-link' : 'internal',
-      mode: /^https?:\/\//i.test(r.url || '') ? 'external' : 'browser',
-      badges: [r.isPaid ? 'Trả phí' : 'Miễn phí', r.level || 'Học liệu'],
+      route: !/^https?:\/\//i.test(r.url || '') ? (`#kho-hoc-lieu?id=${encodeURIComponent(r.id)}`) : '',
+      externalUrl: r.links?.[0]?.url || (/^https?:\/\//i.test(r.url || '') ? r.url : ''),
+      toolKind: (r.links?.[0]?.url || /^https?:\/\//i.test(r.url || '')) ? 'external-link' : 'internal',
+      mode: (r.links?.[0]?.url || /^https?:\/\//i.test(r.url || '')) ? 'external' : 'browser',
+      badges: [r.isPaid ? 'Trả phí' : 'Miễn phí', normalizeLevelName(r.level) || 'Học liệu'],
       isResource: true
     }));
 
@@ -141,12 +146,27 @@ function renderCoverPortalHome(container, state, publishedCustomTools) {
             <p class="hero-desc hero-desc-warm">
               ${escapeHtml(siteConfig.heroMessage || 'Cổng bìa tập trung toàn bộ đường dẫn ứng dụng AI, kho học liệu Google Drive, Video hướng dẫn và Mã QR truy cập nhanh cho giáo viên & cán bộ Việt Nam.')}
             </p>
+
+            <!-- KHUNG TÌM NHU CẦU 1 CHẠM ("HÔM NAY THẦY/CÔ CẦN TÌM GÌ?") -->
+            <form id="hero-intent-form" class="hero-intent-bar" role="search">
+              <span style="color:var(--orange-600);display:inline-flex;">${iconSvg('search', 18)}</span>
+              <input type="search" id="hero-intent-input" placeholder="Hôm nay Thầy/Cô cần tìm gì? (giáo án, đề thi, công văn A4, trò chơi...)" autocomplete="off" />
+              <button type="submit" class="btn btn-primary btn-sm" style="border-radius:11px;padding:8px 14px;">Tìm ngay</button>
+            </form>
+
+            <!-- 4 NÚT CHỌN NHANH CẤP HỌC -->
+            <div class="hero-level-pills" aria-label="Chọn nhanh cấp học">
+              <a href="#kho-hoc-lieu?level=${encodeURIComponent('Mầm non')}" class="hero-level-pill">Mầm non <span class="hero-level-pill-count">${countLvlRes('Mầm non')}</span></a>
+              <a href="#kho-hoc-lieu?level=${encodeURIComponent('Tiểu học')}" class="hero-level-pill">Tiểu học <span class="hero-level-pill-count">${countLvlRes('Tiểu học')}</span></a>
+              <a href="#kho-hoc-lieu?level=${encodeURIComponent('THCS')}" class="hero-level-pill">THCS <span class="hero-level-pill-count">${countLvlRes('THCS')}</span></a>
+              <a href="#kho-hoc-lieu?level=${encodeURIComponent('THPT')}" class="hero-level-pill">THPT <span class="hero-level-pill-count">${countLvlRes('THPT')}</span></a>
+            </div>
+
             <div class="hero-cta-row">
               <a href="#sec-cover-hub" class="btn btn-primary">${iconSvg('external', 17)} Khám phá Kho Link &amp; QR</a>
-              <a href="#sec-cover-pillars" class="btn btn-gold">${iconSvg('layers', 17)} 7 Chuyên mục Bìa</a>
-              <a href="#kho-hoc-lieu" class="btn btn-secondary">${iconSvg('video', 17)} Học liệu &amp; Video</a>
+              <a href="#kho-hoc-lieu" class="btn btn-gold">${iconSvg('folder', 17)} Kho Học liệu Số</a>
               ${isAdmin
-                ? `<a href="#quan-tri" class="btn btn-secondary" style="border-color:#C2410C;color:#C2410C;">${iconSvg('plus', 17)} Đăng Link / QR / Video</a>`
+                ? `<button type="button" id="hero-admin-upload-app" class="btn btn-secondary" style="border-color:#C2410C;color:#C2410C;">${iconSvg('upload', 17)} + Tải Link App (Admin)</button>`
                 : `<a href="#cua-hang" class="btn btn-secondary">${iconSvg('award', 17)} Gói Năm / Vĩnh viễn</a>`}
             </div>
           </div>
@@ -166,7 +186,7 @@ function renderCoverPortalHome(container, state, publishedCustomTools) {
             <div class="hero-stat-label">Link &amp; Ứng dụng ngoài đã đăng</div>
           </div>
           <div class="hero-stat-item">
-            <div class="hero-stat-num">${resources.length}</div>
+            <div class="hero-stat-num">${publishedRes.length}</div>
             <div class="hero-stat-label">Học liệu Link · QR · Video</div>
           </div>
           <div class="hero-stat-item">
@@ -187,6 +207,85 @@ function renderCoverPortalHome(container, state, publishedCustomTools) {
       </div>
       ` : ''}
 
+      <!-- DẢI TIỆN ÍCH "MỞ LÀ DÙNG NGAY" (1 CHẠM CHO TIẾT DẠY & VĂN PHÒNG) -->
+      <section class="mb-3" id="sec-quick-dock" aria-label="Tiện ích mở là dùng ngay">
+        <div class="flex justify-between items-center flex-wrap gap-2 mb-2">
+          <h2 class="section-title" style="font-size:21px;margin:0;">${iconSvg('sparkles', 20)} Tiện ích "Mở là dùng ngay" (1 chạm)</h2>
+          <a href="#tien-ich-lop-hoc" class="btn btn-ghost btn-sm" style="color:var(--orange-700);font-weight:700;">Xem tất cả 21+ tiện ích →</a>
+        </div>
+        <div class="quick-dock-strip">
+          <a href="#tro-choi?game=wheel" class="quick-dock-item">
+            <div class="quick-dock-ico">${iconSvg('gamepad', 20)}</div>
+            <div><div class="quick-dock-title">Vòng quay gọi tên</div><div class="quick-dock-sub">Chiếu bảng 1 chạm</div></div>
+          </a>
+          <a href="#tien-ich-lop-hoc" class="quick-dock-item">
+            <div class="quick-dock-ico">${iconSvg('clock', 20)}</div>
+            <div><div class="quick-dock-title">Đồng hồ đếm ngược</div><div class="quick-dock-sub">Hẹn giờ thảo luận</div></div>
+          </a>
+          <a href="#tien-ich-lop-hoc" class="quick-dock-item">
+            <div class="quick-dock-ico">${iconSvg('users', 20)}</div>
+            <div><div class="quick-dock-title">Chia nhóm &amp; Điểm</div><div class="quick-dock-sub">Đèn trật tự lớp học</div></div>
+          </a>
+          <a href="#hanh-chinh?tab=editor" class="quick-dock-item">
+            <div class="quick-dock-ico">${iconSvg('fileText', 20)}</div>
+            <div><div class="quick-dock-title">Văn bản A4 NĐ 30</div><div class="quick-dock-sub">Xuất DOCX chuẩn lề</div></div>
+          </a>
+          <a href="#kho-hoc-lieu" class="quick-dock-item">
+            <div class="quick-dock-ico">${iconSvg('folder', 20)}</div>
+            <div><div class="quick-dock-title">Kho Học liệu Số</div><div class="quick-dock-sub">4 Cấp · 28 Nhóm</div></div>
+          </a>
+          <button type="button" id="dock-quick-qr" class="quick-dock-item">
+            <div class="quick-dock-ico">${iconSvg('qrCode', 20)}</div>
+            <div><div class="quick-dock-title">Tạo Mã QR nhanh</div><div class="quick-dock-sub">Dán link ra mã ngay</div></div>
+          </button>
+        </div>
+      </section>
+
+      <!-- KHU VỰC CÔNG CỤ CHỦ LỰC (THẺ NỔI BẬT 2 CỘT KÈM NHÃN CHẾ ĐỘ CON) -->
+      <section class="section-block" id="sec-spotlight" style="padding-top:6px;">
+        <div class="spotlight-grid">
+          <article class="spotlight-card">
+            <div>
+              <span class="badge badge-featured mb-1">${iconSvg('gamepad', 13)} Nổi bật · Giảng dạy &amp; Tương tác lớp học</span>
+              <h3 style="color:var(--orange-700);font-size:23px;margin:6px 0 4px;">Trò chơi Lớp học &amp; Soạn giảng Giáo dục số</h3>
+              <p class="text-muted" style="margin:0;font-size:15.5px;">Chạy trực tiếp trên máy chiếu không cần cài đặt — hỗ trợ nhập danh sách lớp, câu hỏi, âm thanh ăn mừng và xuất giáo án GDPT 2018.</p>
+              <div class="spotlight-mode-tags">
+                <a href="#tro-choi?game=wheel" class="spotlight-mode-chip">Vòng quay</a>
+                <a href="#tro-choi?game=duck-race" class="spotlight-mode-chip">Đua vịt</a>
+                <a href="#tro-choi?game=golden-bell" class="spotlight-mode-chip">Rung chuông vàng</a>
+                <a href="#tro-choi?game=crossword" class="spotlight-mode-chip">Ô chữ</a>
+                <a href="#giao-duc-so?tab=assistant" class="spotlight-mode-chip">Giáo án GDPT 2018</a>
+                <a href="#giao-duc-so?tab=exam" class="spotlight-mode-chip">Đề thi CV 7991</a>
+              </div>
+            </div>
+            <div class="flex flex-wrap gap-2">
+              <a href="#tro-choi" class="btn btn-primary btn-sm">${iconSvg('play', 15)} Mở kho Trò chơi ngay</a>
+              <a href="#giao-duc-so" class="btn btn-gold btn-sm">${iconSvg('book', 15)} Vào Giáo dục số</a>
+            </div>
+          </article>
+
+          <article class="spotlight-card gold-accent">
+            <div>
+              <span class="badge badge-pro mb-1">${iconSvg('building', 13)} Chuẩn Nghị định 30/2020/NĐ-CP</span>
+              <h3 style="color:#B45309;font-size:23px;margin:6px 0 4px;">Soạn Văn bản A4 &amp; Trợ lý Văn phòng AI</h3>
+              <p class="text-muted" style="margin:0;font-size:15.5px;">Quy trình 3 bước rõ ràng, xem trước khổ giấy A4 theo thời gian thực, kiểm tra lỗi thể thức và xuất file Word (.docx) chỉ với 1 chạm.</p>
+              <div class="spotlight-mode-tags">
+                <a href="#hanh-chinh?tab=editor&doc=cong-van" class="spotlight-mode-chip">Công văn</a>
+                <a href="#hanh-chinh?tab=editor&doc=quyet-dinh" class="spotlight-mode-chip">Quyết định</a>
+                <a href="#hanh-chinh?tab=editor&doc=ke-hoach" class="spotlight-mode-chip">Kế hoạch</a>
+                <a href="#hanh-chinh?tab=editor&doc=to-trinh" class="spotlight-mode-chip">Tờ trình</a>
+                <a href="#hanh-chinh?tab=editor&doc=bien-ban" class="spotlight-mode-chip">Biên bản</a>
+                <a href="#tro-ly-van-phong-ai" class="spotlight-mode-chip">10 Trợ lý VP AI</a>
+              </div>
+            </div>
+            <div class="flex flex-wrap gap-2">
+              <a href="#hanh-chinh?tab=editor" class="btn btn-primary btn-sm">${iconSvg('fileText', 15)} Soạn A4 ngay</a>
+              <a href="#tro-ly-van-phong-ai" class="btn btn-secondary btn-sm">${iconSvg('briefcase', 15)} Trợ lý Văn phòng AI</a>
+            </div>
+          </article>
+        </div>
+      </section>
+
       <!-- KHU VỰC 1: TRUNG TÂM THẺ LINK NGOÀI · MÃ QR · VIDEO -->
       <section class="section-block" id="sec-cover-hub">
         <div class="section-header">
@@ -195,8 +294,8 @@ function renderCoverPortalHome(container, state, publishedCustomTools) {
             <p class="section-subtitle">Chọn chuyên mục hoặc tìm kiếm nhanh — mở đường dẫn ngoài trực tiếp, quét Mã QR trên điện thoại hoặc xem Video ngay trên bìa.</p>
           </div>
           <div class="flex gap-2 flex-wrap">
-            ${isAdmin ? `<a href="#quan-tri" class="btn btn-primary btn-sm">${iconSvg('plus', 15)} Thêm Link / QR / Video mới</a>` : ''}
-            <a href="#kho-hoc-lieu" class="btn btn-gold btn-sm">${iconSvg('folder', 15)} Xem toàn bộ Học liệu</a>
+            ${isAdmin ? `<button type="button" id="cover-admin-upload-app" class="btn btn-primary btn-sm">${iconSvg('upload', 15)} + Tải Link App mới (Admin)</button>` : ''}
+            <a href="#kho-hoc-lieu" class="btn btn-gold btn-sm">${iconSvg('folder', 15)} Xem toàn bộ Học liệu →</a>
           </div>
         </div>
 
@@ -210,17 +309,18 @@ function renderCoverPortalHome(container, state, publishedCustomTools) {
           <div id="cover-cat-pills" class="flex flex-wrap gap-1"></div>
         </div>
 
-        ${publishedCustomTools.length === 0 ? `
+        ${isAdmin && publishedCustomTools.length === 0 ? `
           <div class="notice notice-info mb-3" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;">
             <div>
               <strong>Bìa Cổng Link đã sẵn sàng đồng bộ trực tuyến (Supabase)!</strong>
-              <div style="font-size:15px;margin-top:2px;">Vào <strong>Cổng Quản trị (#quan-tri) → Mục 1</strong> dán <strong>Link ngoài</strong> (Google Drive, Canva, AI Studio, Web App…), <strong>Link Video</strong> hoặc <strong>Ảnh Mã QR</strong> rồi bấm <strong>Xuất bản</strong> — thẻ mới sẽ tự động hiện ngay tại đây cho mọi người xem.</div>
+              <div style="font-size:15px;margin-top:2px;">Chỉ Quản trị viên (Admin) mới thấy thông báo này. Bấm nút bên cạnh để đăng nhanh <strong>Link App ngoài</strong>, <strong>Link Video</strong> hoặc <strong>Mã QR</strong> — thẻ mới sẽ tự động hiện ngay tại đúng lĩnh vực và trên Bìa này.</div>
             </div>
-            <a href="#quan-tri" class="btn btn-primary btn-sm">${iconSvg('plus', 15)} Đăng Link đầu tiên ngay</a>
+            <button type="button" id="cover-admin-upload-first" class="btn btn-primary btn-sm">${iconSvg('plus', 15)} Đăng Link App đầu tiên ngay</button>
           </div>
         ` : ''}
 
-        <div id="cover-hub-grid" class="grid-3"></div>
+        <div id="cover-hub-grid" class="grid-4-compact"></div>
+        <div id="cover-hub-more-wrap" class="text-center mt-3"></div>
       </section>
 
       <!-- KHU VỰC 2: BÌA 7 CHUYÊN MỤC HỆ SINH THÁI -->
@@ -252,6 +352,39 @@ function renderCoverPortalHome(container, state, publishedCustomTools) {
               </article>
             `;
           }).join('')}
+        </div>
+      </section>
+
+      <!-- KHU VỰC 2B: BẮT ĐẦU TRONG 3 BƯỚC -->
+      <section class="section-block" id="sec-3-steps">
+        <div class="section-header">
+          <div>
+            <h2 class="section-title">${iconSvg('check', 24)} Bắt đầu với AI MASTER 360 trong 3 bước</h2>
+            <p class="section-subtitle">Thiết kế tinh gọn cho giáo viên, cán bộ hành chính và nhà quản lý — dùng thử ngay không cần đăng ký trước.</p>
+          </div>
+        </div>
+        <div class="onboard-steps-grid">
+          <div class="onboard-step-card">
+            <div class="onboard-step-num">1</div>
+            <div>
+              <h3 style="margin:0 0 4px;color:var(--orange-700);font-size:19px;">Chọn Cấp học hoặc Chuyên mục</h3>
+              <p class="text-muted" style="margin:0;font-size:15px;">Tìm nhanh ở thanh trên cùng hoặc chọn đúng phân hệ: Mầm non · Tiểu học · THCS · THPT · Hành chính NĐ 30 · Trò chơi.</p>
+            </div>
+          </div>
+          <div class="onboard-step-card">
+            <div class="onboard-step-num">2</div>
+            <div>
+              <h3 style="margin:0 0 4px;color:var(--orange-700);font-size:19px;">Mở Link · Quét Mã QR · Xuất Word</h3>
+              <p class="text-muted" style="margin:0;font-size:15px;">Bấm <strong>Mở Link</strong> để dùng ngay, bấm <strong>QR</strong> để chiếu lên bảng cho học sinh/đồng nghiệp quét, hoặc tải tệp chuẩn Times New Roman.</p>
+            </div>
+          </div>
+          <div class="onboard-step-card">
+            <div class="onboard-step-num">3</div>
+            <div>
+              <h3 style="margin:0 0 4px;color:var(--orange-700);font-size:19px;">Đăng nhập Google đồng bộ đa thiết bị</h3>
+              <p class="text-muted" style="margin:0;font-size:15px;">Lưu mục yêu thích, đồng bộ gói Thành viên Năm / Vĩnh viễn và nhận Link mời Cộng tác viên minh bạch giữa máy tính và điện thoại.</p>
+            </div>
+          </div>
         </div>
       </section>
 
@@ -345,6 +478,7 @@ function renderCoverPortalHome(container, state, publishedCustomTools) {
 
     countEl.textContent = `Hiển thị ${list.length} mục Link · QR · Video`;
 
+    const moreWrap = container.querySelector('#cover-hub-more-wrap');
     if (!list.length) {
       gridEl.innerHTML = `
         <div class="notice notice-warning" style="grid-column:1/-1;">
@@ -353,14 +487,26 @@ function renderCoverPortalHome(container, state, publishedCustomTools) {
             : `Chưa có Link / Học liệu nào trong mục "${escapeHtml(filterCat)}"${q ? ` khớp với "${escapeHtml(searchQ)}"` : ''}. Quản trị viên có thể thêm mới ngay tại Cổng Quản trị (#quan-tri).`}
         </div>
       `;
+      if (moreWrap) moreWrap.innerHTML = '';
     } else {
-      gridEl.innerHTML = list.slice(0, 18).map(renderToolCard).join('');
+      const limit = showAllCoverItems ? list.length : 8;
+      gridEl.innerHTML = list.slice(0, limit).map(renderToolCard).join('');
       bindToolCardEvents(gridEl, allCoverItems, renderCoverHub);
+      if (moreWrap) {
+        moreWrap.innerHTML = list.length > 8
+          ? `<button type="button" id="cover-toggle-more-btn" class="btn btn-secondary btn-sm">${showAllCoverItems ? '▲ Thu gọn bớt (hiển thị 8 mục)' : `Xem tất cả ${list.length} mục →`}</button>`
+          : '';
+        moreWrap.querySelector('#cover-toggle-more-btn')?.addEventListener('click', () => {
+          showAllCoverItems = !showAllCoverItems;
+          renderCoverHub();
+        });
+      }
     }
 
     pillsEl.querySelectorAll('.cover-cat-btn').forEach((b) => {
       b.addEventListener('click', () => {
         filterCat = b.dataset.cat;
+        showAllCoverItems = false;
         renderCoverHub();
       });
     });
@@ -368,8 +514,53 @@ function renderCoverPortalHome(container, state, publishedCustomTools) {
 
   renderCoverHub();
 
+  container.querySelector('#hero-intent-form')?.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const val = (container.querySelector('#hero-intent-input')?.value || '').trim();
+    if (!val) {
+      container.querySelector('#sec-cover-hub')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      return;
+    }
+    searchQ = val;
+    filterCat = 'Tất cả';
+    const coverInput = container.querySelector('#cover-search-input');
+    if (coverInput) coverInput.value = val;
+    renderCoverHub();
+    container.querySelector('#sec-cover-hub')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  });
+
+  container.querySelector('#dock-quick-qr')?.addEventListener('click', () => {
+    openModal({
+      title: 'Tạo Mã QR Nhanh (Chiếu bảng / Gửi nhóm Zalo)',
+      bodyHtml: `
+        <p class="text-muted mb-2">Dán bất kỳ đường dẫn học liệu, Google Drive, Canva, Quizizz hoặc bài tập nào để tạo Mã QR quét ngay:</p>
+        <form id="quick-qr-form" class="flex flex-col gap-2">
+          <div class="form-group" style="margin-bottom:8px;">
+            <label class="form-label">Tiêu đề hiển thị trên Mã QR</label>
+            <input type="text" id="qqr-title" class="form-control" placeholder="VD: Phiếu bài tập Toán tuần 12" value="Đường dẫn AI MASTER 360" />
+          </div>
+          <div class="form-group" style="margin-bottom:10px;">
+            <label class="form-label">Đường dẫn (Link)</label>
+            <input type="text" id="qqr-url" class="form-control" placeholder="https://..." value="${escapeHtml(window.location.href)}" required />
+          </div>
+          <button type="submit" class="btn btn-primary w-full">${iconSvg('qrCode', 16)} Tạo &amp; Phóng to Mã QR ngay</button>
+        </form>
+      `,
+      onMount: (root) => {
+        root.querySelector('#quick-qr-form')?.addEventListener('submit', (ev) => {
+          ev.preventDefault();
+          let rawUrl = (root.querySelector('#qqr-url')?.value || '').trim();
+          const title = (root.querySelector('#qqr-title')?.value || 'Mã QR nhanh').trim();
+          if (rawUrl && !/^https?:\/\//i.test(rawUrl)) rawUrl = `https://${rawUrl}`;
+          openQrModal({ title, url: rawUrl, desc: 'Quét bằng Camera điện thoại hoặc Zalo để mở nhanh đường dẫn.' });
+        });
+      }
+    });
+  });
+
   container.querySelector('#cover-search-input')?.addEventListener('input', (e) => {
     searchQ = e.target.value;
+    showAllCoverItems = false;
     renderCoverHub();
   });
 
@@ -382,6 +573,19 @@ function renderCoverPortalHome(container, state, publishedCustomTools) {
   });
 
   container.querySelector('#cover-open-pricing')?.addEventListener('click', () => openUpgradeModal());
+
+  const openQuickAdminUpload = () => {
+    const preset = (filterCat && filterCat !== 'Tất cả' && filterCat !== 'Yêu thích')
+      ? (filterCat === 'Trò chơi & Tiện ích' ? 'Trò chơi' : filterCat)
+      : 'Giáo dục số';
+    openAdminAppLinkModal({
+      presetCategory: preset,
+      onSaved: () => renderHomePage(container)
+    });
+  };
+  container.querySelector('#hero-admin-upload-app')?.addEventListener('click', openQuickAdminUpload);
+  container.querySelector('#cover-admin-upload-app')?.addEventListener('click', openQuickAdminUpload);
+  container.querySelector('#cover-admin-upload-first')?.addEventListener('click', openQuickAdminUpload);
 
   const openHomeZaloQr = () => {
     if (!siteConfig.contacts?.zaloQrUrl) return;

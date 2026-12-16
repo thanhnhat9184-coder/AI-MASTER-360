@@ -11,6 +11,7 @@ import { ADMIN_ASSISTANTS, LEGAL_PORTALS } from '../data/catalog.js';
 import { escapeHtml, showToast, copyToClipboard } from '../utils/ui.js';
 import { exportWordDoc, exportCSV } from '../utils/export.js';
 import { exportDecree30Docx } from '../utils/docx.js';
+import { renderDomainAppSection, bindDomainAppSection } from '../components/domainAppHub.js';
 
 export function renderAdminOfficePage(container, params = {}) {
   let activeTab = params.tab || 'editor';
@@ -33,6 +34,12 @@ export function renderAdminOfficePage(container, params = {}) {
           </div>
         </section>
 
+        ${renderDomainAppSection({
+          category: 'Hành chính',
+          title: 'Kho Link App & Ứng dụng ngoài — Hành chính NĐ 30',
+          subtitle: 'Đường dẫn trực tiếp tới các app soạn thảo văn bản, tra cứu pháp quy, biểu mẫu và công cụ hành chính do Admin cập nhật.'
+        })}
+
         <div class="tabs-bar">
           <button type="button" class="tab-btn ${activeTab === 'editor' ? 'active' : ''}" data-atab="editor">📝 Trình soạn thảo A4 (22 loại)</button>
           <button type="button" class="tab-btn ${activeTab === 'workflow' ? 'active' : ''}" data-atab="workflow">⚡ Văn bản đến · Chấm điểm · Tổng hợp BC & Excel</button>
@@ -44,6 +51,8 @@ export function renderAdminOfficePage(container, params = {}) {
         <div id="admin-tab-content"></div>
       </div>
     `;
+
+    bindDomainAppSection(container, { category: 'Hành chính', onChanged: render });
 
     container.querySelectorAll('[data-atab]').forEach((b) => {
       b.addEventListener('click', () => { activeTab = b.dataset.atab; render(); });
@@ -59,18 +68,40 @@ export function renderAdminOfficePage(container, params = {}) {
 
   /* ==================== A, B, C: TRÌNH SOẠN THẢO 2 CỘT A4 NĐ 30 ==================== */
   function mountEditorTab(el) {
-    const steps = [
-      'Bước 1: Thể thức',
-      'Bước 2: Tham chiếu',
-      'Bước 3: Soạn nội dung',
-      'Bước 4: Văn phong',
-      'Bước 5: Kiểm tra NĐ 30',
-      'Bước 6: In / Xuất Word'
+    const stages = [
+      { id: 1, title: 'Bước 1: Thiết lập thể thức', sub: 'Chọn mẫu NĐ 30, cơ quan ban hành & số ký hiệu' },
+      { id: 2, title: 'Bước 2: Mục đích & Nội dung', sub: 'Trích yếu, căn cứ pháp lý, nội dung chính' },
+      { id: 3, title: 'Bước 3: Xem trước A4 & Xuất Word', sub: 'Kiểm tra NĐ 30, nơi nhận, người ký & tải DOCX' }
+    ];
+    const quickPresets = [
+      { id: 'cong-van', label: 'Công văn NĐ 30' },
+      { id: 'quyet-dinh', label: 'Quyết định' },
+      { id: 'ke-hoach', label: 'Kế hoạch' },
+      { id: 'to-trinh', label: 'Tờ trình' },
+      { id: 'bao-cao', label: 'Báo cáo' },
+      { id: 'bien-ban', label: 'Biên bản họp' }
     ];
 
     el.innerHTML = `
-      <div class="stepper-row no-print">
-        ${steps.map((s, i) => `<button type="button" class="step-chip ${currentStep === i + 1 ? 'active' : ''}" data-st="${i + 1}">${s}</button>`).join('')}
+      <!-- QUY TRÌNH DẪN HƯỚNG 3 BƯỚC RÕ RÀNG -->
+      <div class="doc-stage-wizard no-print">
+        ${stages.map((st) => `
+          <button type="button" class="doc-stage-btn ${currentStep === st.id ? 'active' : ''}" data-st="${st.id}">
+            <span class="doc-stage-badge">${st.id}</span>
+            <span>
+              <div style="font-size:15.5px;font-weight:700;color:var(--orange-800);">${st.title}</div>
+              <div style="font-size:13px;color:var(--text-muted);">${st.sub}</div>
+            </span>
+          </button>
+        `).join('')}
+      </div>
+
+      <!-- CHỌN NHANH MẪU THỂ THỨC PHỔ BIẾN -->
+      <div class="card-soft mb-2 flex flex-wrap items-center gap-1 no-print" style="padding:10px 14px;">
+        <strong style="color:var(--orange-700);font-size:14.5px;margin-right:4px;">⚡ Mẫu chuẩn NĐ 30 dùng nhiều:</strong>
+        ${quickPresets.map((p) => `
+          <button type="button" class="btn ${docState.typeId === p.id ? 'btn-primary' : 'btn-secondary'} btn-sm doc-preset-btn" data-preset="${p.id}">${p.label}</button>
+        `).join('')}
       </div>
 
       <div class="notice notice-warning no-print">
@@ -100,108 +131,117 @@ export function renderAdminOfficePage(container, params = {}) {
           </div>
         </div>
 
-        <!-- RIGHT 45%: INSTANT FORM -->
+        <!-- RIGHT 45%: INSTANT FORM GROUPED INTO 3 STAGES -->
         <div class="card doc-form-column no-print">
-          <h3 style="color:var(--orange-700);margin-bottom:12px;">Thiết lập & Soạn thảo văn bản</h3>
+          <h3 style="color:var(--orange-700);margin-bottom:12px;">Thiết lập & Soạn thảo văn bản A4</h3>
 
-          <div class="form-group">
-            <label class="form-label">Chọn loại văn bản (22 loại chuẩn NĐ 30)</label>
-            <select id="df-type" class="form-select">
-              ${DOC_TYPES.map((t) => `<option value="${t.id}" ${docState.typeId === t.id ? 'selected' : ''}>${escapeHtml(t.name)} (${t.code})</option>`).join('')}
-            </select>
-          </div>
-
-          <div class="grid-2">
+          <div class="doc-form-stage-box ${currentStep === 1 ? 'highlighted' : ''}" id="doc-stage-box-1">
+            <div class="doc-form-stage-head">① Bước 1: Thiết lập thể thức &amp; Cơ quan ban hành</div>
             <div class="form-group">
-              <label class="form-label">Cơ quan chủ quản</label>
-              <input type="text" id="df-chuquan" class="form-control" value="${escapeHtml(docState.coQuanChuQuan)}" />
-            </div>
-            <div class="form-group">
-              <label class="form-label">Cơ quan ban hành</label>
-              <input type="text" id="df-banhanh" class="form-control" value="${escapeHtml(docState.coQuanBanHanh)}" />
-            </div>
-          </div>
-
-          <div class="grid-2">
-            <div class="form-group">
-              <label class="form-label">Số và ký hiệu văn bản</label>
-              <input type="text" id="df-so" class="form-control" value="${escapeHtml(docState.soKyHieu)}" />
-            </div>
-            <div class="form-group">
-              <label class="form-label">Địa danh</label>
-              <input type="text" id="df-diadanh" class="form-control" value="${escapeHtml(docState.diaDanh)}" />
-            </div>
-          </div>
-
-          <div class="grid-2">
-            <div class="form-group">
-              <label class="form-label">Ngày tháng năm</label>
-              <input type="text" id="df-ngay" class="form-control" value="${escapeHtml(docState.ngayThangNam)}" />
-            </div>
-            <div class="form-group">
-              <label class="form-label">Phong cách diễn đạt</label>
-              <select id="df-style" class="form-select">
-                <option ${docState.phongCach.includes('Trang trọng') ? 'selected' : ''}>Trang trọng, chuẩn hành chính công vụ</option>
-                <option ${docState.phongCach.includes('Ngắn gọn') ? 'selected' : ''}>Ngắn gọn, trực diện, rõ đầu việc</option>
-                <option ${docState.phongCach.includes('Phối hợp') ? 'selected' : ''}>Lịch thiệp, đề nghị phối hợp công tác</option>
+              <label class="form-label">Chọn loại văn bản (22 loại chuẩn NĐ 30)</label>
+              <select id="df-type" class="form-select">
+                ${DOC_TYPES.map((t) => `<option value="${t.id}" ${docState.typeId === t.id ? 'selected' : ''}>${escapeHtml(t.name)} (${t.code})</option>`).join('')}
               </select>
             </div>
+
+            <div class="grid-2">
+              <div class="form-group">
+                <label class="form-label">Cơ quan chủ quản</label>
+                <input type="text" id="df-chuquan" class="form-control" value="${escapeHtml(docState.coQuanChuQuan)}" />
+              </div>
+              <div class="form-group">
+                <label class="form-label">Cơ quan ban hành</label>
+                <input type="text" id="df-banhanh" class="form-control" value="${escapeHtml(docState.coQuanBanHanh)}" />
+              </div>
+            </div>
+
+            <div class="grid-2">
+              <div class="form-group">
+                <label class="form-label">Số và ký hiệu văn bản</label>
+                <input type="text" id="df-so" class="form-control" value="${escapeHtml(docState.soKyHieu)}" />
+              </div>
+              <div class="form-group">
+                <label class="form-label">Địa danh</label>
+                <input type="text" id="df-diadanh" class="form-control" value="${escapeHtml(docState.diaDanh)}" />
+              </div>
+            </div>
+
+            <div class="grid-2">
+              <div class="form-group" style="margin-bottom:0;">
+                <label class="form-label">Ngày tháng năm</label>
+                <input type="text" id="df-ngay" class="form-control" value="${escapeHtml(docState.ngayThangNam)}" />
+              </div>
+              <div class="form-group" style="margin-bottom:0;">
+                <label class="form-label">Phong cách diễn đạt</label>
+                <select id="df-style" class="form-select">
+                  <option ${docState.phongCach.includes('Trang trọng') ? 'selected' : ''}>Trang trọng, chuẩn hành chính công vụ</option>
+                  <option ${docState.phongCach.includes('Ngắn gọn') ? 'selected' : ''}>Ngắn gọn, trực diện, rõ đầu việc</option>
+                  <option ${docState.phongCach.includes('Phối hợp') ? 'selected' : ''}>Lịch thiệp, đề nghị phối hợp công tác</option>
+                </select>
+              </div>
+            </div>
           </div>
 
-          <div class="form-group">
-            <label class="form-label">Trích yếu nội dung</label>
-            <input type="text" id="df-trichyeu" class="form-control" value="${escapeHtml(docState.trichYeu)}" />
-          </div>
-
-          <div class="form-group">
-            <label class="form-label">Kính gửi (nếu có)</label>
-            <input type="text" id="df-kinhgui" class="form-control" value="${escapeHtml(docState.kinhGui)}" placeholder="Để trống nếu loại văn bản không dùng Kính gửi" />
-          </div>
-
-          <div class="form-group">
-            <label class="form-label">Căn cứ pháp lý (Mỗi căn cứ một dòng – cần tự xác minh hiệu lực)</label>
-            <textarea id="df-cancu" class="form-textarea" style="min-height:70px;">${escapeHtml(docState.canCu)}</textarea>
-          </div>
-
-          <div class="form-group">
-            <label class="form-label">Nội dung văn bản (tự động cập nhật tức thời sang A4)</label>
-            <textarea id="df-noidung" class="form-textarea" style="min-height:175px;">${escapeHtml(docState.noiDung)}</textarea>
-          </div>
-
-          <div class="form-group">
-            <label class="form-label">Tải tệp văn bản tham chiếu (.txt, .md)</label>
-            <input type="file" id="df-ref-file" class="form-control" accept=".txt,.md" />
-          </div>
-
-          <div class="grid-2">
+          <div class="doc-form-stage-box ${currentStep === 2 ? 'highlighted' : ''}" id="doc-stage-box-2">
+            <div class="doc-form-stage-head">② Bước 2: Mục đích, Căn cứ &amp; Nội dung chính</div>
             <div class="form-group">
-              <label class="form-label">Nơi nhận</label>
-              <textarea id="df-noinhan" class="form-textarea" style="min-height:74px;">${escapeHtml(docState.noiNhan)}</textarea>
+              <label class="form-label">Trích yếu nội dung</label>
+              <input type="text" id="df-trichyeu" class="form-control" value="${escapeHtml(docState.trichYeu)}" />
             </div>
-            <div>
-              <div class="form-group">
-                <label class="form-label">Chức vụ người ký</label>
-                <input type="text" id="df-chucvu" class="form-control" value="${escapeHtml(docState.chucVuKy)}" />
-              </div>
-              <div class="form-group">
-                <label class="form-label">Họ và tên người ký</label>
-                <input type="text" id="df-hoten" class="form-control" value="${escapeHtml(docState.hoTenKy)}" />
-              </div>
+
+            <div class="form-group">
+              <label class="form-label">Kính gửi (nếu có)</label>
+              <input type="text" id="df-kinhgui" class="form-control" value="${escapeHtml(docState.kinhGui)}" placeholder="Để trống nếu loại văn bản không dùng Kính gửi" />
+            </div>
+
+            <div class="form-group">
+              <label class="form-label">Căn cứ pháp lý (Mỗi căn cứ một dòng – cần tự xác minh hiệu lực)</label>
+              <textarea id="df-cancu" class="form-textarea" style="min-height:70px;">${escapeHtml(docState.canCu)}</textarea>
+            </div>
+
+            <div class="form-group">
+              <label class="form-label">Nội dung văn bản (tự động cập nhật tức thời sang khổ giấy A4)</label>
+              <textarea id="df-noidung" class="form-textarea" style="min-height:175px;">${escapeHtml(docState.noiDung)}</textarea>
+            </div>
+
+            <div class="form-group" style="margin-bottom:0;">
+              <label class="form-label">Tải tệp văn bản tham chiếu (.txt, .md)</label>
+              <input type="file" id="df-ref-file" class="form-control" accept=".txt,.md" />
             </div>
           </div>
 
-          <div class="form-group">
-            <label class="form-label">Phụ lục (tùy chọn)</label>
-            <textarea id="df-phuluc" class="form-textarea" style="min-height:60px;" placeholder="Nhập bảng hoặc danh mục phụ lục nếu có...">${escapeHtml(docState.phuLuc)}</textarea>
-          </div>
+          <div class="doc-form-stage-box ${currentStep === 3 ? 'highlighted' : ''}" id="doc-stage-box-3">
+            <div class="doc-form-stage-head">③ Bước 3: Nơi nhận, Người ký &amp; Kiểm tra NĐ 30</div>
+            <div class="grid-2">
+              <div class="form-group">
+                <label class="form-label">Nơi nhận</label>
+                <textarea id="df-noinhan" class="form-textarea" style="min-height:74px;">${escapeHtml(docState.noiNhan)}</textarea>
+              </div>
+              <div>
+                <div class="form-group">
+                  <label class="form-label">Chức vụ người ký</label>
+                  <input type="text" id="df-chucvu" class="form-control" value="${escapeHtml(docState.chucVuKy)}" />
+                </div>
+                <div class="form-group">
+                  <label class="form-label">Họ và tên người ký</label>
+                  <input type="text" id="df-hoten" class="form-control" value="${escapeHtml(docState.hoTenKy)}" />
+                </div>
+              </div>
+            </div>
 
-          <div id="df-check-box" class="mb-2"></div>
+            <div class="form-group">
+              <label class="form-label">Phụ lục (tùy chọn)</label>
+              <textarea id="df-phuluc" class="form-textarea" style="min-height:60px;" placeholder="Nhập bảng hoặc danh mục phụ lục nếu có...">${escapeHtml(docState.phuLuc)}</textarea>
+            </div>
 
-          <div class="flex flex-wrap gap-2 mb-3">
-            <button type="button" class="btn btn-primary btn-sm" id="df-validate">✅ Kiểm tra thể thức NĐ 30</button>
-            <button type="button" class="btn btn-gold btn-sm" id="df-save-draft">💾 Lưu bản nháp</button>
-            <button type="button" class="btn btn-secondary btn-sm" id="df-save-tpl">🗂️ Lưu mẫu cơ quan</button>
-            <button type="button" class="btn btn-ghost btn-sm" id="df-reset">🔄 Nạp lại mẫu gốc</button>
+            <div id="df-check-box" class="mb-2"></div>
+
+            <div class="flex flex-wrap gap-2">
+              <button type="button" class="btn btn-primary btn-sm" id="df-validate">✅ Kiểm tra thể thức NĐ 30</button>
+              <button type="button" class="btn btn-gold btn-sm" id="df-save-draft">💾 Lưu bản nháp</button>
+              <button type="button" class="btn btn-secondary btn-sm" id="df-save-tpl">🗂️ Lưu mẫu cơ quan</button>
+              <button type="button" class="btn btn-ghost btn-sm" id="df-reset">🔄 Nạp lại mẫu gốc</button>
+            </div>
           </div>
 
           <!-- Saved Drafts Drawer (Persists across page reload) -->
@@ -241,12 +281,24 @@ export function renderAdminOfficePage(container, params = {}) {
       paper.innerHTML = renderDecree30Html(docState);
     };
 
-    el.querySelectorAll('.step-chip').forEach((b) => {
+    el.querySelectorAll('.doc-stage-btn').forEach((b) => {
       b.addEventListener('click', () => {
         currentStep = Number(b.dataset.st);
-        el.querySelectorAll('.step-chip').forEach((x) => x.classList.toggle('active', Number(x.dataset.st) === currentStep));
-        if (currentStep === 5) el.querySelector('#df-validate')?.click();
-        if (currentStep === 6) showToast('Bạn có thể nhấn "Xuất Word (.doc)" hoặc "In / Lưu PDF" ở thanh trên khổ giấy A4.', 'info');
+        el.querySelectorAll('.doc-stage-btn').forEach((x) => x.classList.toggle('active', Number(x.dataset.st) === currentStep));
+        [1, 2, 3].forEach((n) => {
+          el.querySelector(`#doc-stage-box-${n}`)?.classList.toggle('highlighted', n === currentStep);
+        });
+        el.querySelector(`#doc-stage-box-${currentStep}`)?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        if (currentStep === 3) el.querySelector('#df-validate')?.click();
+      });
+    });
+
+    el.querySelectorAll('.doc-preset-btn').forEach((b) => {
+      b.addEventListener('click', () => {
+        docState = getDefaultDocFields(b.dataset.preset);
+        currentStep = 1;
+        mountEditorTab(el);
+        showToast(`Đã nạp nhanh mẫu "${b.textContent.trim()}" chuẩn Nghị định 30!`, 'success');
       });
     });
 

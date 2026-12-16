@@ -23,6 +23,7 @@ import { renderAdminCmsPage } from './pages/adminCms.js';
 import { supabaseService } from './services/supabaseClient.js';
 import { audioManager } from './utils/audio.js';
 import { adminNotifyService } from './services/notifyService.js';
+import { notificationFeed } from './services/notificationFeed.js';
 import { showToast } from './utils/ui.js';
 
 function parseHash() {
@@ -83,6 +84,10 @@ function renderCurrentRoute(force = false) {
   const mainEl = document.getElementById('app-main');
   if (!mainEl) return;
 
+  // Always close any open modal cleanly when navigating between routes
+  const modalRoot = document.getElementById('modal-root');
+  if (modalRoot && modalRoot.innerHTML) modalRoot.innerHTML = '';
+
   renderNavbar(route);
   renderFooter();
 
@@ -129,6 +134,10 @@ audioManager.subscribe(() => {
   const { route } = parseHash();
   renderNavbar(route);
 });
+notificationFeed.subscribe(() => {
+  const { route } = parseHash();
+  renderNavbar(route);
+});
 
 async function handleOAuthHashIfNeeded() {
   const hasOAuthHash = window.location.hash.includes('access_token=') || window.location.hash.includes('error=');
@@ -168,10 +177,10 @@ async function bootstrapApp() {
       // Keep local workspace usable even if Supabase session refresh fails
     }
   }
-  // 3. Auto-pull latest Admin-published Link / QR / Video catalog from Supabase for ALL visitors
+  // 3. Auto-pull latest real data (Apps, Resources, Announcements, Admin Orders/Profiles) for live notifications
   if (supabaseService.isConfigured()) {
-    supabaseService.pullPublicCatalog().then((res) => {
-      if (res?.changed) renderCurrentRoute(true);
+    notificationFeed.refreshLiveData().then((res) => {
+      if (res?.ok) renderCurrentRoute(true);
     }).catch(() => {});
   }
   adminNotifyService.notifySiteVisit(parseHash().route);

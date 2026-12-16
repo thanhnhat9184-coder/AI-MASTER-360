@@ -11,6 +11,7 @@ import { iconSvg, getToolSvgName } from '../utils/icons.js';
 import { audioManager } from '../utils/audio.js';
 import { openAudioControlPanel } from './audioPanel.js';
 import { openUpgradeModal } from './pricingModal.js';
+import { notificationFeed } from '../services/notificationFeed.js';
 
 export function buildGlobalSearchIndex() {
   const s = store.getState();
@@ -95,6 +96,7 @@ export function renderNavbar(currentBaseRoute) {
   const memStatus = store.getMembershipStatus();
   const isAdmin = user.signedIn && user.role === 'admin';
   const isCtv = user.signedIn && (user.role === 'ctv' || Boolean(user.referralCode));
+  const unreadNotifCount = notificationFeed.getUnreadCount();
 
   root.innerHTML = `
     <header class="navbar" role="banner">
@@ -172,9 +174,9 @@ export function renderNavbar(currentBaseRoute) {
 
         <div class="nav-actions">
           <button type="button" class="nav-icon-btn" id="btn-nav-search" title="Tìm kiếm toàn website (Ctrl+K)" aria-label="Tìm kiếm">${iconSvg('search', 18)}</button>
-          <button type="button" class="nav-icon-btn" id="btn-nav-notify" title="Thông báo & Cập nhật" aria-label="Thông báo">
+          <button type="button" class="nav-icon-btn" id="btn-nav-notify" title="Thông báo dữ liệu thực (${unreadNotifCount} chưa đọc)" aria-label="Thông báo">
             ${iconSvg('bell', 18)}
-            ${announcements.length ? `<span class="nav-badge-dot">${announcements.length}</span>` : ''}
+            ${unreadNotifCount > 0 ? `<span class="nav-badge-dot">${unreadNotifCount > 99 ? '99+' : unreadNotifCount}</span>` : ''}
           </button>
           <a href="#cua-hang" class="nav-icon-btn nav-cart-link" title="Giỏ hàng sản phẩm số" aria-label="Giỏ hàng">
             ${iconSvg('cart', 18)}
@@ -233,18 +235,88 @@ export function renderNavbar(currentBaseRoute) {
   });
 
   root.querySelector('#btn-nav-notify')?.addEventListener('click', () => {
-    openModal({
-      title: 'Thông báo & Cập nhật hệ thống',
-      bodyHtml: announcements.map((a) => `
-        <div class="card-soft mb-2">
-          <div class="flex justify-between items-center mb-1">
-            <span class="badge badge-featured">${escapeHtml(a.type)}</span>
-            <small class="text-muted">${escapeHtml(a.date)}</small>
+    const buildNotifBody = () => {
+      const list = notificationFeed.getNotifications();
+      const unread = list.filter((x) => !x.read).length;
+      const isAdm = notificationFeed.isAdminSession();
+      const syncedAt = notificationFeed.lastFetchedAt;
+      return `
+        <div class="flex justify-between items-center flex-wrap gap-2 mb-3" style="padding-bottom:10px;border-bottom:1.5px dashed var(--border-subtle);">
+          <div class="flex flex-wrap gap-1 items-center">
+            <span class="badge badge-featured">${iconSvg('bell', 13)} ${unread} thông báo thực chưa đọc</span>
+            <span class="badge badge-free">${isAdm ? 'Chế độ Quản trị viên (Supabase + Nhật ký)' : 'Dữ liệu thực từ Hệ thống'}</span>
+            ${syncedAt ? `<small class="text-muted">Cập nhật lúc ${escapeHtml(syncedAt)}</small>` : ''}
           </div>
-          <h4 style="margin-bottom:4px;color:var(--orange-700);">${escapeHtml(a.title)}</h4>
-          <p style="margin:0;">${escapeHtml(a.content)}</p>
+          <div class="flex gap-1 flex-wrap">
+            <button type="button" class="btn btn-gold btn-sm" id="nf-refresh-btn">🔄 Làm mới dữ liệu thực</button>
+            ${unread > 0 ? `<button type="button" class="btn btn-secondary btn-sm" id="nf-mark-all-btn">✓ Đánh dấu tất cả đã đọc</button>` : ''}
+          </div>
         </div>
-      `).join('')
+        <div id="nf-items-wrap" style="max-height:58vh;overflow-y:auto;">
+          ${list.length ? list.map((n) => `
+            <div class="card-soft mb-2 nf-item-row" data-nid="${escapeHtml(n.id)}" style="border:1.5px solid ${n.read ? 'var(--border-subtle)' : 'var(--orange-500)'};background:${n.read ? 'var(--surface)' : '#FFF7ED'};padding:12px 14px;">
+              <div class="flex justify-between items-center flex-wrap gap-1 mb-1">
+                <div class="flex items-center gap-1 flex-wrap">
+                  ${!n.read ? `<span style="width:9px;height:9px;border-radius:50%;background:#EA580C;display:inline-block;" title="Chưa đọc"></span>` : ''}
+                  <span class="badge ${n.category === 'Chờ duyệt' || n.category === 'Đơn hàng mới' ? 'badge-pro' : 'badge-featured'}">${escapeHtml(n.category)}</span>
+                  <span class="badge" style="background:var(--surface-alt);color:var(--text-muted);border:1px solid var(--border-subtle);">${escapeHtml(n.source)}</span>
+                </div>
+                ${n.time ? `<small class="text-muted">${escapeHtml(n.time)}</small>` : ''}
+              </div>
+              <h4 style="margin:4px 0;color:var(--orange-700);font-size:17.5px;">${escapeHtml(n.title)}</h4>
+              ${n.body ? `<p style="margin:0 0 8px;font-size:15px;color:var(--text-secondary);">${escapeHtml(n.body)}</p>` : ''}
+              <div class="flex justify-between items-center gap-2 flex-wrap">
+                <a href="${escapeHtml(n.route || '#trang-chu')}" class="btn btn-primary btn-sm nf-open-link" data-nid="${escapeHtml(n.id)}">${escapeHtml(n.actionLabel || 'Mở xem')} →</a>
+                ${!n.read ? `<button type="button" class="btn btn-ghost btn-sm nf-mark-one" data-nid="${escapeHtml(n.id)}">Đánh dấu đã đọc</button>` : '<small class="text-muted">✓ Đã đọc</small>'}
+              </div>
+            </div>
+          `).join('') : `
+            <div class="notice notice-info" style="margin:0;">
+              <strong>Hiện chưa có thông báo thực tế mới nào.</strong>
+              <div style="margin-top:4px;font-size:15px;">Nút chuông chỉ thông báo <strong>dữ liệu thực 100%</strong> (không còn số mẫu giả). Khi có App/Link mới, Học liệu mới, Thông báo từ Quản trị viên hoặc Đơn hàng / Thành viên Google mới trên Supabase, chuông sẽ tự động báo ngay tại đây!</div>
+            </div>
+          `}
+        </div>
+      `;
+    };
+
+    openModal({
+      title: 'Trung tâm Thông báo Thực tế – AI MASTER 360',
+      size: 'lg',
+      bodyHtml: `<div id="nf-modal-body">${buildNotifBody()}</div>`,
+      onMount: (modalRoot, close) => {
+        const wireEvents = () => {
+          modalRoot.querySelector('#nf-refresh-btn')?.addEventListener('click', async (e) => {
+            const btn = e.currentTarget;
+            btn.disabled = true;
+            btn.textContent = 'Đang tải từ Supabase...';
+            const res = await notificationFeed.refreshLiveData();
+            modalRoot.querySelector('#nf-modal-body').innerHTML = buildNotifBody();
+            wireEvents();
+            showToast(res.ok ? `Đã cập nhật ${res.count} thông báo dữ liệu thực từ Supabase!` : `Thông báo cục bộ: ${res.reason}`, res.ok ? 'success' : 'info');
+          });
+          modalRoot.querySelector('#nf-mark-all-btn')?.addEventListener('click', () => {
+            notificationFeed.markAllRead();
+            modalRoot.querySelector('#nf-modal-body').innerHTML = buildNotifBody();
+            wireEvents();
+            showToast('Đã đánh dấu tất cả thông báo là đã đọc.', 'success');
+          });
+          modalRoot.querySelectorAll('.nf-mark-one').forEach((b) => {
+            b.addEventListener('click', () => {
+              notificationFeed.markRead(b.dataset.nid);
+              modalRoot.querySelector('#nf-modal-body').innerHTML = buildNotifBody();
+              wireEvents();
+            });
+          });
+          modalRoot.querySelectorAll('.nf-open-link').forEach((a) => {
+            a.addEventListener('click', () => {
+              notificationFeed.markRead(a.dataset.nid);
+              close();
+            });
+          });
+        };
+        wireEvents();
+      }
     });
   });
 

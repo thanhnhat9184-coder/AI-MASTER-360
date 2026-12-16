@@ -471,6 +471,12 @@ function loadState() {
     }
     if (!merged.savedDrafts) merged.savedDrafts = [];
     if (!merged.articles) merged.articles = deepClone(DEFAULT_STATE.articles);
+    // Strip legacy static demo announcements so the bell icon only reflects genuine real data
+    if (Array.isArray(merged.announcements)) {
+      merged.announcements = merged.announcements.filter((a) => a && !['ann-1', 'ann-2', 'ann-3'].includes(a.id));
+    } else {
+      merged.announcements = [];
+    }
     if (!merged.mediaLibrary) merged.mediaLibrary = deepClone(DEFAULT_STATE.mediaLibrary);
     if (!merged.members) merged.members = deepClone(DEFAULT_STATE.members);
     if (!merged.adminSecurity) merged.adminSecurity = deepClone(DEFAULT_STATE.adminSecurity);

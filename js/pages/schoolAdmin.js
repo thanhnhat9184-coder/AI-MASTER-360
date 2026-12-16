@@ -7,6 +7,7 @@ import { store } from '../store.js';
 import { escapeHtml, showToast } from '../utils/ui.js';
 import { exportWordDoc, exportCSV } from '../utils/export.js';
 import { exportPlainDocx } from '../utils/docx.js';
+import { renderDomainAppSection, bindDomainAppSection } from '../components/domainAppHub.js';
 
 export function renderSchoolAdminPage(container, params = {}) {
   let activeSec = params.sec || 'schedule';
@@ -42,6 +43,12 @@ export function renderSchoolAdminPage(container, params = {}) {
           </div>
         </section>
 
+        ${renderDomainAppSection({
+          category: 'Quản trị nhà trường',
+          title: 'Kho Link App & Ứng dụng ngoài — Quản trị Nhà trường',
+          subtitle: 'Hệ thống phần mềm, bảng tính điều hành Ban Giám hiệu, kiểm định chất lượng và sổ văn thư liên kết.'
+        })}
+
         <div class="grid-4 mb-3">
           <div class="card-soft text-center"><div style="font-size:28px;font-weight:700;color:var(--orange-700);">${(sa.weeklySchedule || []).length}</div><div>Ngày lịch công tác tuần</div></div>
           <div class="card-soft text-center"><div style="font-size:28px;font-weight:700;color:var(--info);">${doneTasks}/${(sa.tasks || []).length}</div><div>Nhiệm vụ hoàn thành</div></div>
@@ -70,6 +77,8 @@ export function renderSchoolAdminPage(container, params = {}) {
         </div>
       </div>
     `;
+
+    bindDomainAppSection(container, { category: 'Quản trị nhà trường', onChanged: render });
 
     container.querySelectorAll('[data-ssec]').forEach((b) => {
       b.addEventListener('click', () => { activeSec = b.dataset.ssec; render(); });

@@ -10,6 +10,7 @@ import { exportWordDoc, exportCSV } from '../utils/export.js';
 import { exportPlainDocx } from '../utils/docx.js';
 import { iconSvg } from '../utils/icons.js';
 import { aiService } from '../services/aiService.js';
+import { renderDomainAppSection, bindDomainAppSection } from '../components/domainAppHub.js';
 import {
   mountTemplatesLibraryModule,
   mountMultiReportModule,
@@ -62,6 +63,12 @@ export function renderOfficeAiHubPage(container, params = {}) {
           </div>
         </section>
 
+        ${renderDomainAppSection({
+          category: 'Trợ lý Văn phòng AI',
+          title: 'Kho Link App & Ứng dụng ngoài — Trợ lý Văn phòng AI',
+          subtitle: 'Đường dẫn trực tiếp tới các trợ lý AI tham mưu văn bản, xử lý công văn, Excel và báo cáo do Admin cập nhật.'
+        })}
+
         <div class="hub-layout">
           <aside class="hub-sidebar" aria-label="Điều hướng Trợ lý Văn phòng AI">
             <div class="hub-sidebar-title">${iconSvg('briefcase', 19)} Trợ lý Văn phòng AI</div>
@@ -89,6 +96,8 @@ export function renderOfficeAiHubPage(container, params = {}) {
         </div>
       </div>
     `;
+
+    bindDomainAppSection(container, { category: 'Trợ lý Văn phòng AI', onChanged: render });
 
     container.querySelector('#oai-go-overview')?.addEventListener('click', () => { activeSec = 'overview'; render(); });
     container.querySelectorAll('.hub-nav-btn').forEach((b) => {

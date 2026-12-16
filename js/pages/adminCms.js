@@ -305,6 +305,7 @@ export function renderAdminCmsPage(container) {
           </div>
           <div class="flex flex-wrap gap-2 justify-center">
             <a href="#tai-khoan" class="btn btn-primary">Đăng nhập tài khoản Quản trị (Supabase)</a>
+            ${user?.authSource === 'supabase' ? `<button type="button" class="btn btn-gold" id="cms-refresh-admin-role">🔄 Kiểm tra lại quyền Admin từ Supabase</button>` : ''}
             <a href="#trang-chu" class="btn btn-secondary">Về Trang chủ</a>
           </div>
           ${isLocalhost ? `
@@ -315,6 +316,16 @@ export function renderAdminCmsPage(container) {
         </div>
       </div>
     `;
+    container.querySelector('#cms-refresh-admin-role')?.addEventListener('click', async () => {
+      try {
+        await supabaseService.syncProfileToStore();
+        const roleNow = store.getState().user?.role;
+        showToast(roleNow === 'admin' ? 'Đã xác nhận quyền Quản trị viên (admin) thành công!' : `Vai trò máy chủ hiện tại vẫn là "${roleNow}". Hãy chạy lệnh SQL cấp quyền admin trên Supabase.`, roleNow === 'admin' ? 'success' : 'warning', 4500);
+        render();
+      } catch (err) {
+        showToast(`Không thể đồng bộ quyền từ Supabase: ${err.message}`, 'error');
+      }
+    });
     container.querySelector('#cms-fallback-local')?.addEventListener('click', () => {
       store.update((st) => { st.siteConfig.cloudDbConfig.mode = 'localStorage'; });
       showToast('Đã chuyển tạm về chế độ cục bộ trên localhost.', 'info');
@@ -437,10 +448,10 @@ export function renderAdminCmsPage(container) {
         </div>
 
         <div class="grid-2">
-          <div class="form-group"><label class="form-label">Đường dẫn Website / Web App chính (Link ngoài)</label><input type="url" id="tf-web" class="form-control" value="${escapeHtml(editing?.websiteUrl || '')}" placeholder="https://... (Canva, Quizizz, Web App, Form...)" /></div>
-          <div class="form-group"><label class="form-label">Đường dẫn Google AI Studio / Gem / ChatGPT</label><input type="url" id="tf-aistudio" class="form-control" value="${escapeHtml(editing?.aiStudioUrl || '')}" placeholder="https://aistudio.google.com/..." /></div>
-          <div class="form-group"><label class="form-label">Đường dẫn Google Drive / Kho tài liệu</label><input type="url" id="tf-drive" class="form-control" value="${escapeHtml(editing?.driveUrl || '')}" placeholder="https://drive.google.com/..." /></div>
-          <div class="form-group"><label class="form-label">Đường dẫn Video (YouTube / Drive Video / MP4)</label><input type="url" id="tf-yt" class="form-control" value="${escapeHtml(editing?.youtubeUrl || '')}" placeholder="https://youtu.be/... hoặc https://youtube.com/watch?v=..." /></div>
+          <div class="form-group"><label class="form-label">Đường dẫn Website / Web App chính (Link ngoài)</label><input type="text" id="tf-web" class="form-control" value="${escapeHtml(editing?.websiteUrl || '')}" placeholder="https://... (Canva, Quizizz, Web App, Vercel, Form...)" /></div>
+          <div class="form-group"><label class="form-label">Đường dẫn Google AI Studio / Gem / ChatGPT</label><input type="text" id="tf-aistudio" class="form-control" value="${escapeHtml(editing?.aiStudioUrl || '')}" placeholder="https://aistudio.google.com/..." /></div>
+          <div class="form-group"><label class="form-label">Đường dẫn Google Drive / Kho tài liệu</label><input type="text" id="tf-drive" class="form-control" value="${escapeHtml(editing?.driveUrl || '')}" placeholder="https://drive.google.com/..." /></div>
+          <div class="form-group"><label class="form-label">Đường dẫn Video (YouTube / Drive Video / MP4)</label><input type="text" id="tf-yt" class="form-control" value="${escapeHtml(editing?.youtubeUrl || '')}" placeholder="https://youtu.be/... hoặc https://youtube.com/watch?v=..." /></div>
         </div>
 
         <!-- MÃ QR TỰ ĐỘNG HOẶC ẢNH QR RIÊNG -->
@@ -646,6 +657,13 @@ export function renderAdminCmsPage(container) {
       showToast('Đã chuyển sang Mã QR tự động tạo từ đường dẫn.', 'info');
     });
 
+    const normUrl = (raw) => {
+      const v = String(raw || '').trim();
+      if (!v) return '';
+      if (!/^https?:\/\//i.test(v) && /^[a-z0-9.-]+\.[a-z]{2,}/i.test(v)) return `https://${v}`;
+      return v;
+    };
+
     el.querySelector('#cms-tool-form')?.addEventListener('submit', async (e) => {
       e.preventDefault();
       const payload = {
@@ -656,10 +674,10 @@ export function renderAdminCmsPage(container) {
         desc: el.querySelector('#tf-desc').value.trim(),
         category: el.querySelector('#tf-cat').value,
         guide: el.querySelector('#tf-guide').value.trim(),
-        websiteUrl: el.querySelector('#tf-web').value.trim(),
-        aiStudioUrl: el.querySelector('#tf-aistudio').value.trim(),
-        driveUrl: el.querySelector('#tf-drive').value.trim(),
-        youtubeUrl: el.querySelector('#tf-yt').value.trim(),
+        websiteUrl: normUrl(el.querySelector('#tf-web').value),
+        aiStudioUrl: normUrl(el.querySelector('#tf-aistudio').value),
+        driveUrl: normUrl(el.querySelector('#tf-drive').value),
+        youtubeUrl: normUrl(el.querySelector('#tf-yt').value),
         qrImageUrl: qrImagePreview,
         htmlContent: uploadedHtml,
         htmlFileName: uploadedHtmlName,
@@ -854,13 +872,25 @@ export function renderAdminCmsPage(container) {
           `).join('')}
         </div>
 
-        <form id="cms-add-ann" class="card">
-          <h3 style="color:var(--orange-700);">Đăng Thông báo & Cập nhật mới</h3>
-          <div class="form-group"><label class="form-label">Tiêu đề thông báo</label><input type="text" id="an-title" class="form-control" required /></div>
-          <div class="form-group"><label class="form-label">Phân loại</label><select id="an-type" class="form-select"><option>Cập nhật mới</option><option>Hướng dẫn</option><option>Bảo mật & Chi phí</option><option>Sự kiện</option></select></div>
-          <div class="form-group"><label class="form-label">Nội dung</label><textarea id="an-content" class="form-textarea" required></textarea></div>
-          <button type="submit" class="btn btn-primary btn-sm">Đăng thông báo</button>
-        </form>
+        <div class="card">
+          <form id="cms-add-ann">
+            <h3 style="color:var(--orange-700);">Đăng Thông báo Thực tế tới Nút Chuông (${(s.announcements || []).length})</h3>
+            <div class="form-group"><label class="form-label">Tiêu đề thông báo</label><input type="text" id="an-title" class="form-control" placeholder="VD: Đã cập nhật kho giáo án mới tuần 15" required /></div>
+            <div class="form-group"><label class="form-label">Phân loại</label><select id="an-type" class="form-select"><option>Cập nhật mới</option><option>Hướng dẫn</option><option>Sự kiện</option><option>Bảo mật &amp; Chi phí</option></select></div>
+            <div class="form-group"><label class="form-label">Nội dung</label><textarea id="an-content" class="form-textarea" placeholder="Nhập nội dung thông báo thực tế gửi tới người dùng..." required></textarea></div>
+            <button type="submit" class="btn btn-primary btn-sm">Đăng thông báo &amp; Đồng bộ Supabase</button>
+          </form>
+          ${(s.announcements || []).length ? `
+            <hr style="border:none;border-top:1px dashed var(--border-subtle);margin:14px 0;" />
+            <div style="font-weight:700;color:var(--orange-700);margin-bottom:8px;">Thông báo thực đang phát hành:</div>
+            ${(s.announcements || []).map((a) => `
+              <div class="flex justify-between items-center gap-2" style="padding:6px 0;border-bottom:1px solid var(--border-subtle);">
+                <div><strong>${escapeHtml(a.title)}</strong> <small class="text-muted">(${escapeHtml(a.date || '')})</small></div>
+                <button type="button" class="btn btn-danger btn-sm del-ann" data-id="${escapeHtml(a.id)}">Xóa</button>
+              </div>
+            `).join('')}
+          ` : '<p class="text-muted mt-2" style="font-size:14.5px;">Chưa đăng thông báo thủ công nào (nút chuông vẫn tự động báo khi có App mới, Học liệu mới, Đơn hàng &amp; Thành viên mới).</p>'}
+        </div>
       </div>
     `;
     const swap = (id, dir) => {
@@ -878,14 +908,25 @@ export function renderAdminCmsPage(container) {
       store.update((st) => { const m = st.menuItems.find((x) => x.id === b.dataset.id); if (m) m.visible = m.visible === false; });
       mountMenuAndAnnouncements(el);
     }));
-    el.querySelector('#cms-add-ann')?.addEventListener('submit', (e) => {
+    el.querySelector('#cms-add-ann')?.addEventListener('submit', async (e) => {
       e.preventDefault();
       store.update((st) => {
-        st.announcements.unshift({ id: 'ann-' + Date.now(), date: new Date().toLocaleDateString('vi-VN'), type: el.querySelector('#an-type').value, title: el.querySelector('#an-title').value.trim(), content: el.querySelector('#an-content').value.trim() });
+        st.announcements.unshift({ id: 'ann-' + Date.now(), date: new Date().toLocaleString('vi-VN'), type: el.querySelector('#an-type').value, title: el.querySelector('#an-title').value.trim(), content: el.querySelector('#an-content').value.trim() });
       });
-      showToast('Đã đăng thông báo mới!', 'success');
+      try {
+        await supabaseService.adminSaveSiteSettings();
+        showToast('Đã đăng thông báo thực và đồng bộ lên Supabase tới mọi người dùng!', 'success');
+      } catch {
+        showToast('Đã đăng thông báo thực (lưu cục bộ).', 'success');
+      }
       render();
     });
+    el.querySelectorAll('.del-ann').forEach((b) => b.addEventListener('click', async () => {
+      store.update((st) => { st.announcements = (st.announcements || []).filter((x) => x.id !== b.dataset.id); });
+      try { await supabaseService.adminSaveSiteSettings(); } catch { /* ignore */ }
+      showToast('Đã xóa thông báo.', 'info');
+      render();
+    }));
   }
 
   /* ==================== 4. QUẢN LÝ KHO HỌC LIỆU (THÊM/SỬA/DUYỆT/DANH MỤC ĐỘNG) & MEDIA ==================== */

@@ -12,6 +12,7 @@ import { escapeHtml, showToast, copyToClipboard, toggleFullscreen } from '../uti
 import { exportWordDoc, exportCSV, exportTextFile } from '../utils/export.js';
 import { aiService } from '../services/aiService.js';
 import { iconSvg } from '../utils/icons.js';
+import { renderDomainAppSection, bindDomainAppSection } from '../components/domainAppHub.js';
 
 export function renderEducationPage(container, params = {}) {
   let activeTab = params.tab || 'assistant';
@@ -66,6 +67,12 @@ export function renderEducationPage(container, params = {}) {
           </div>
         </section>
 
+        ${renderDomainAppSection({
+          category: 'Giáo dục số',
+          title: 'Kho Link App & Ứng dụng ngoài — Giáo dục số',
+          subtitle: 'Các ứng dụng giảng dạy, giáo án AI, đề thi, Canva, Google AI Studio và học liệu liên kết do Quản trị viên tuyển chọn.'
+        })}
+
         <div class="tabs-bar" role="tablist">
           ${tabs.map((t) => `
             <button type="button" class="tab-btn ${activeTab === t.id ? 'active' : ''}" data-tab="${t.id}">${t.label}</button>
@@ -75,6 +82,8 @@ export function renderEducationPage(container, params = {}) {
         <div id="edu-tab-content"></div>
       </div>
     `;
+
+    bindDomainAppSection(container, { category: 'Giáo dục số', onChanged: render });
 
     container.querySelectorAll('.tab-btn').forEach((btn) => {
       btn.addEventListener('click', () => {

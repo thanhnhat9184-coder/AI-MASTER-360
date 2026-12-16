@@ -479,11 +479,8 @@ export const DEFAULT_PRODUCTS = [
   { id: 'sp-6', name: 'Gói Website Mẫu & Web App Giáo dục AI MASTER 360 (Bản triển khai)', category: 'Website mẫu', price: 0, salePrice: 0, desc: 'Liên hệ cấu hình triển khai riêng theo tên miền và thương hiệu trường học/cá nhân.', preview: 'Hỗ trợ hướng dẫn gắn Firebase/Supabase, Google Drive và tên miền riêng.' }
 ];
 
-export const DEFAULT_ANNOUNCEMENTS = [
-  { id: 'ann-1', date: '02/12/2026', type: 'Cập nhật mới', title: 'Ra mắt Hệ sinh thái AI MASTER 360 phiên bản toàn diện', content: 'Hoàn thiện 9 mảng chức năng cốt lõi: Giáo dục số, Trò chơi tương tác xuất HTML ngoại tuyến, 21+ Tiện ích lớp học, Trình soạn thảo Hành chính 2 cột chuẩn NĐ 30/2020/NĐ-CP và Trang Quản trị động.' },
-  { id: 'ann-2', date: '01/12/2026', type: 'Bảo mật & Chi phí', title: 'Chế độ mặc định Không gọi API trả phí & Bảo mật cục bộ', content: 'Toàn bộ tiện ích trình duyệt, trò chơi, soạn thảo A4 và tạo câu lệnh hoạt động miễn phí trực tiếp trên thiết bị người dùng, không tự động phát sinh chi phí.' },
-  { id: 'ann-3', date: '28/11/2026', type: 'Hướng dẫn', title: 'Hướng dẫn giáo viên tự thêm Công cụ AI & Trò chơi HTML', content: 'Trong Trang Quản trị, quản trị viên có thể tự thêm đường dẫn Google AI Studio, Google Drive, video YouTube hoặc tải tệp HTML trò chơi (chạy cách ly an toàn) mà không cần sửa mã nguồn.' }
-];
+// Không đặt thông báo mẫu tĩnh để nút chuông luôn phản ánh 100% dữ liệu thực tế
+export const DEFAULT_ANNOUNCEMENTS = [];
 
 export const FEATURED_ECOSYSTEM_TOOLS = [
   { id: 'ft-lesson', name: 'Trợ lý Soạn Giáo án AI', category: 'Giáo dục số', icon: '📘', color: '#FFEDD5', desc: 'Soạn giáo án Mầm non, Tiểu học, THCS, THPT, STEM và giáo án 2 cột, xuất Word ngay.', badges: ['Miễn phí', 'Nổi bật'], mode: 'browser', route: '#giao-duc-so?tab=assistant' },

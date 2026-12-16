@@ -4,6 +4,7 @@
 import { store } from '../store.js';
 import { escapeHtml, copyToClipboard, showToast } from '../utils/ui.js';
 import { exportTextFile } from '../utils/export.js';
+import { isAppLinkAdmin, renderDomainAppSection, bindDomainAppSection } from '../components/domainAppHub.js';
 
 export function renderPromptsPage(container) {
   let q = '';
@@ -25,8 +26,14 @@ export function renderPromptsPage(container) {
             <h1>✨ KHO PROMPT & SKILL AI CHUYÊN NGHIỆP</h1>
             <p>Thư viện câu lệnh chuẩn hóa cho Giáo án, Slide, Đề thi 7991, SKKN, Văn bản Hành chính, Video, Ảnh Doanh nhân/Nàng thơ và Lập trình trò chơi HTML.</p>
           </div>
-          <a href="#quan-tri" class="btn btn-gold btn-sm">➕ Thêm Prompt/Skill mới (Không cần code)</a>
+          ${isAppLinkAdmin() ? `<a href="#quan-tri" class="btn btn-gold btn-sm">➕ Quản lý Prompt/Skill (Admin)</a>` : ''}
         </section>
+
+        ${renderDomainAppSection({
+          category: 'Kho Prompt & Skill',
+          title: 'Kho Link App & Gem / Skill ngoài — Kho Prompt & Skill',
+          subtitle: 'Các liên kết Gemini Gem, GPTs, Claude Skill và App Prompt do Quản trị viên (Admin) tuyển chọn.'
+        })}
 
         <div class="filter-bar">
           <div class="search-input-wrap">
@@ -63,6 +70,8 @@ export function renderPromptsPage(container) {
         </div>
       </div>
     `;
+
+    bindDomainAppSection(container, { category: 'Kho Prompt & Skill', onChanged: render });
 
     container.querySelector('#pr-q')?.addEventListener('input', (e) => { q = e.target.value; render(); });
     container.querySelector('#pr-cat')?.addEventListener('change', (e) => { cat = e.target.value; render(); });

@@ -10,6 +10,7 @@ import { AI_IMAGE_STYLES } from '../data/catalog.js';
 import { escapeHtml, showToast, copyToClipboard } from '../utils/ui.js';
 import { exportTextFile, exportWordDoc, downloadBlob } from '../utils/export.js';
 import { aiService, GEMINI_MODELS } from '../services/aiService.js';
+import { renderDomainAppSection, bindDomainAppSection } from '../components/domainAppHub.js';
 
 export function renderAiStudioPage(container, params = {}) {
   let activeTab = params.tab || 'live-ai';
@@ -26,6 +27,12 @@ export function renderAiStudioPage(container, params = {}) {
           <span class="badge ${aiCfg.isReady ? 'badge-free' : 'badge-api'}" style="font-size:15.5px;padding:8px 14px;">${escapeHtml(aiService.getModeLabel())}</span>
         </section>
 
+        ${renderDomainAppSection({
+          category: 'Công cụ AI',
+          title: 'Kho Link App & Ứng dụng ngoài — Công cụ AI',
+          subtitle: 'Đường dẫn trực tiếp tới các ứng dụng AI (Google AI Studio, Gemini Gem, ChatGPT, Canva AI, tạo ảnh/video AI) do Admin tuyển chọn.'
+        })}
+
         <div class="tabs-bar">
           <button type="button" class="tab-btn ${activeTab === 'live-ai' ? 'active' : ''}" data-aitab="live-ai">✨ Trợ lý AI Trực tiếp (Gemini)</button>
           <button type="button" class="tab-btn ${activeTab === 'image' ? 'active' : ''}" data-aitab="image">🎨 A. Tạo hình ảnh AI (25 phong cách)</button>
@@ -37,6 +44,8 @@ export function renderAiStudioPage(container, params = {}) {
         <div id="ai-tab-content"></div>
       </div>
     `;
+
+    bindDomainAppSection(container, { category: 'Công cụ AI', onChanged: render });
 
     container.querySelectorAll('[data-aitab]').forEach((b) => {
       b.addEventListener('click', () => { activeTab = b.dataset.aitab; render(); });

@@ -3,6 +3,7 @@
  */
 import { store } from '../store.js';
 import { escapeHtml, openModal, showToast } from '../utils/ui.js';
+import { isAppLinkAdmin, renderDomainAppSection, bindDomainAppSection } from '../components/domainAppHub.js';
 
 export function renderCoursesPage(container) {
   function render() {
@@ -17,8 +18,14 @@ export function renderCoursesPage(container) {
             <h1>🎓 KHÓA HỌC TRỰC TUYẾN & VIDEO HƯỚNG DẪN</h1>
             <p>Thực hành ứng dụng AI, ChatGPT, Gemini, Google AI Studio, PowerPoint, Canva, Tạo trò chơi HTML, Văn bản hành chính và Chuyển đổi số nhà trường.</p>
           </div>
-          <a href="#quan-tri" class="btn btn-gold btn-sm">➕ Quản lý khóa học</a>
+          ${isAppLinkAdmin() ? `<a href="#quan-tri" class="btn btn-gold btn-sm">➕ Quản lý khóa học (Admin)</a>` : ''}
         </section>
+
+        ${renderDomainAppSection({
+          category: 'Khóa học',
+          title: 'Kho Link App & Video Tập huấn ngoài — Khóa học',
+          subtitle: 'Đường dẫn lớp học trực tuyến, playlist video YouTube, Zoom/Meet và tài liệu tập huấn do Admin cập nhật.'
+        })}
 
         <div class="notice notice-info">
           📘 <strong>Tiến độ học tập:</strong> Khi bạn đánh dấu hoàn thành từng bài học, tiến độ được lưu tự động trên thiết bị này. Các khóa học trả phí chỉ mở đăng ký trực tuyến sau khi chủ website cấu hình thanh toán hợp lệ.
@@ -64,6 +71,8 @@ export function renderCoursesPage(container) {
         </div>
       </div>
     `;
+
+    bindDomainAppSection(container, { category: 'Khóa học', onChanged: render });
 
     container.querySelectorAll('.open-course-btn').forEach((b) => {
       b.addEventListener('click', () => {

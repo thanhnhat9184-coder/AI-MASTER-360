@@ -12,6 +12,7 @@ import { audioManager, soundEngine } from '../utils/audio.js';
 import { openAudioControlPanel } from '../components/audioPanel.js';
 import { escapeHtml, showToast, launchFireworks, toggleFullscreen } from '../utils/ui.js';
 import { exportTextFile, generateOfflineWheelHtml, generateOfflineQuizHtml } from '../utils/export.js';
+import { renderDomainAppSection, bindDomainAppSection } from '../components/domainAppHub.js';
 import {
   mountSpotlightNameEngine,
   mountMillionaireEngine,
@@ -93,6 +94,12 @@ export function renderGamesPage(container, params = {}) {
           ✅ <strong>Chuẩn sư phạm lớp học:</strong> Mọi trò chơi đều có nút <strong>⚙️ Thiết lập riêng</strong> (nhập câu hỏi, ảnh, thời gian 5–60s, lưu bộ câu hỏi bền vững), nút <strong>▶ Bắt đầu</strong>, âm thanh + pháo hoa, chế độ <strong>Toàn màn hình</strong>, <strong>không tự mở đáp án/mảnh ghép khi hết giờ</strong> và tải tệp <strong>HTML ngoại tuyến</strong>.
         </div>
 
+        ${renderDomainAppSection({
+          category: 'Trò chơi',
+          title: 'Kho Link App Trò chơi ngoài — Trò chơi Giáo dục',
+          subtitle: 'Các đường dẫn trò chơi tương tác (Wordwall, Quizizz, Kahoot, Web Game HTML5, Mã QR) do Admin tải lên cho giáo viên.'
+        })}
+
         <div class="tabs-bar">
           <button type="button" class="tab-btn ${activeTab === 'featured14' ? 'active' : ''}" data-gtab="featured14">⭐ 14 Trò chơi Trọng tâm (${featured14.length})</button>
           <button type="button" class="tab-btn ${activeTab === 'random' ? 'active' : ''}" data-gtab="random">🎡 Gọi tên ngẫu nhiên (${RANDOM_GAMES.length})</button>
@@ -103,6 +110,8 @@ export function renderGamesPage(container, params = {}) {
         <div id="games-content"></div>
       </div>
     `;
+
+    bindDomainAppSection(container, { category: 'Trò chơi', onChanged: renderMain });
 
     container.querySelector('#btn-open-audio-panel')?.addEventListener('click', () => {
       audioManager.playClick();

@@ -126,7 +126,7 @@ export function openResourcePreviewModal(res, onUpdated) {
         <span class="badge badge-free">${escapeHtml(res.subject || 'Tổng hợp')}</span>
         <span class="badge" style="background:var(--surface-alt);border:1px solid var(--border-subtle);">${escapeHtml(res.resourceType || res.format || 'Học liệu')}</span>
         ${res.bookSeries ? `<span class="badge" style="background:#FEF3C7;color:#92400E;">${escapeHtml(res.bookSeries)}</span>` : ''}
-        <span class="badge ${res.isPaid ? 'badge-pro' : 'badge-free'}">${res.isPaid ? `Trả phí (${formatCurrency(res.price || 0)})` : 'Miễn phí'}</span>
+        <span class="badge ${res.isPaid ? 'badge-pro' : 'badge-free'}">${res.isPaid ? (Number(res.price || 0) > 0 ? `Trả phí (${formatCurrency(res.price)})` : 'Trả phí') : 'Miễn phí'}</span>
       </div>
 
       ${res.detailIntro || res.desc ? `
@@ -525,7 +525,7 @@ export function openResourceUploadModal({ editingResource = null, presetLevel = 
             <div class="form-group" style="margin-bottom:8px;">
               <label class="form-label">Đường dẫn URL (https://...)</label>
               <div class="flex gap-1">
-                <input type="url" id="ru-link-url" class="form-control" placeholder="https://drive.google.com/..." />
+                <input type="text" id="ru-link-url" class="form-control" placeholder="https://drive.google.com/..." />
                 <button type="button" class="btn btn-gold btn-sm" id="ru-add-link-btn">+ Thêm</button>
               </div>
             </div>
@@ -784,10 +784,13 @@ export function openResourceUploadModal({ editingResource = null, presetLevel = 
       const addPendingLinkIfTyped = () => {
         const urlIn = root.querySelector('#ru-link-url');
         const lblIn = root.querySelector('#ru-link-label');
-        const rawUrl = (urlIn?.value || '').trim();
+        let rawUrl = (urlIn?.value || '').trim();
         if (!rawUrl) return { ok: true, added: false };
+        if (!/^https?:\/\//i.test(rawUrl) && /^[a-z0-9.-]+\.[a-z]{2,}/i.test(rawUrl)) {
+          rawUrl = `https://${rawUrl}`;
+        }
         if (!/^https?:\/\/[^\s/$.?#].[^\s]*$/i.test(rawUrl)) {
-          return { ok: false, error: 'Đường dẫn ngoài chưa đúng định dạng (phải bắt đầu bằng http:// hoặc https://).' };
+          return { ok: false, error: 'Đường dẫn ngoài chưa đúng định dạng (ví dụ: https://drive.google.com/...).' };
         }
         attachedLinks.push({
           platform: platSel?.value || 'Website',
