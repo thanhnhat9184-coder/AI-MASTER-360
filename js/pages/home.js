@@ -18,6 +18,208 @@ import { openUpgradeModal } from '../components/pricingModal.js';
 import { normalizeLevelName } from '../data/resourceTaxonomy.js';
 import { isAppLinkAdmin, openAdminAppLinkModal } from '../components/domainAppHub.js';
 
+function renderLiveTrialSectionHtml(siteConfig, isAdmin = false, coverMode = true) {
+  if (siteConfig.guestTrialConfig?.enabled === false) return '';
+  return `
+    <!-- KHU VỰC TRẢI NGHIỆM TRỰC TIẾP ĐẶT ĐẦU TIÊN (NHÌN THẤY & DÙNG THỬ NGAY KHI TRUY CẬP) -->
+    <section class="section-block" id="sec-live-trial" style="padding-top:10px;padding-bottom:16px;">
+      <div class="card" style="border:2.5px solid var(--orange-600);border-radius:20px;background:linear-gradient(180deg,#FFF7ED 0%,#FFFFFF 42%,#FFFBEB 100%);box-shadow:0 12px 28px rgba(194,65,12,0.14);">
+        <div class="flex justify-between items-center flex-wrap gap-2 mb-2">
+          <div>
+            <div class="flex items-center gap-2 flex-wrap mb-1">
+              <span class="badge badge-free" style="font-size:14px;padding:5px 12px;">
+                ${iconSvg('play', 13)} ${escapeHtml(siteConfig.guestTrialConfig?.badgeText || 'Trải nghiệm ngay lập tức – Miễn phí · Không cần đăng nhập')}
+              </span>
+              <span class="badge badge-featured" style="font-size:13.5px;">${escapeHtml(siteConfig.brandName || 'AI MASTER 360')}</span>
+            </div>
+            <h2 class="section-title" style="margin:2px 0;font-size:clamp(22px,2.4vw,28px);">${escapeHtml(siteConfig.guestTrialConfig?.headline || 'Trải nghiệm trực tiếp AI MASTER 360 ngay trong 30 giây')}</h2>
+            <p class="section-subtitle" style="margin:0;font-size:15.5px;">${escapeHtml(siteConfig.guestTrialConfig?.subtitle || 'Chơi thử Vòng quay gọi tên, soạn Giáo án GDPT 2018, thử Công văn A4 chuẩn NĐ 30 xuất DOCX thật hoặc khám phá AI & Quản trị ngay bên dưới.')}</p>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <a href="${coverMode ? '#sec-cover-hub' : '#sec-discovery'}" class="btn btn-secondary btn-sm">${iconSvg('external', 14)} Kho Link &amp; Công cụ</a>
+            <a href="#kho-hoc-lieu" class="btn btn-gold btn-sm">${iconSvg('folder', 14)} Kho Học liệu 4 Cấp</a>
+            ${isAdmin
+              ? `<button type="button" id="trial-admin-upload-app" class="btn btn-primary btn-sm">${iconSvg('upload', 14)} + Tải Link App (Admin)</button>`
+              : `<a href="#tai-khoan" class="btn btn-primary btn-sm">${iconSvg('user', 14)} Đăng nhập Google</a>`}
+          </div>
+        </div>
+
+        <div class="tabs-bar" id="trial-tabs" style="margin-top:10px;margin-bottom:10px;">
+          <button type="button" class="tab-btn active" data-trtab="wheel">${iconSvg('gamepad', 15)} 1. Chơi thử Vòng quay lớp học</button>
+          <button type="button" class="tab-btn" data-trtab="lesson">${iconSvg('book', 15)} 2. Thử soạn Giáo án GDPT 2018</button>
+          <button type="button" class="tab-btn" data-trtab="doc">${iconSvg('building', 15)} 3. Thử Công văn A4 &amp; Xuất DOCX</button>
+          <button type="button" class="tab-btn" data-trtab="ai">${iconSvg('sparkles', 15)} 4. Xem mẫu AI &amp; Quản trị</button>
+        </div>
+
+        <div id="trial-stage" class="mt-2"></div>
+      </div>
+    </section>
+  `;
+}
+
+function bindLiveTrialSection(container) {
+  const trialStage = container.querySelector('#trial-stage');
+  if (!trialStage) return;
+
+  let activeTrialTab = 'wheel';
+  let spinning = false;
+  let demoStudents = ['Nguyễn Minh Anh', 'Trần Gia Bảo', 'Lê Ngọc Hân', 'Phạm Quốc Huy', 'Hoàng Thảo Nhi', 'Vũ Đức Khang', 'Đỗ Bảo Châu', 'Bùi Quang Minh'];
+
+  function renderTrialStage() {
+    container.querySelectorAll('[data-trtab]').forEach((b) => b.classList.toggle('active', b.dataset.trtab === activeTrialTab));
+
+    if (activeTrialTab === 'wheel') {
+      trialStage.innerHTML = `
+        <div class="grid-2" style="align-items:center;">
+          <div class="card-soft text-center" style="background:#FFFFFF;border:1.5px solid var(--border-orange);padding:18px;">
+            <div style="font-size:15px;color:var(--text-muted);margin-bottom:6px;">Kết quả quay thử trực tiếp (Có âm thanh &amp; pháo hoa)</div>
+            <div id="tr-wheel-result" style="font-size:26px;font-weight:700;color:var(--orange-700);min-height:46px;padding:10px 14px;border-radius:12px;background:#FFF7ED;border:2px dashed var(--orange-400);margin-bottom:14px;">Sẵn sàng quay gọi tên!</div>
+            <div class="flex flex-wrap gap-2 justify-center">
+              <button type="button" class="btn btn-primary" id="tr-spin-btn">${iconSvg('play', 16)} Quay thử ngay</button>
+              <a href="#tro-choi?game=vong-quay" class="btn btn-gold">${iconSvg('gamepad', 16)} Mở toàn màn hình 14 Trò chơi</a>
+            </div>
+          </div>
+          <div>
+            <label class="form-label">Thử sửa danh sách học sinh của bạn (mỗi tên 1 dòng):</label>
+            <textarea id="tr-wheel-names" class="form-textarea" style="min-height:120px;">${escapeHtml(demoStudents.join('\n'))}</textarea>
+            <div class="text-muted mt-1" style="font-size:14.5px;">✓ Chạy trực tiếp 100% trên trình duyệt · ✓ Không cần đăng nhập · ✓ Xuất bản HTML chơi khi mất mạng.</div>
+          </div>
+        </div>
+      `;
+      trialStage.querySelector('#tr-spin-btn')?.addEventListener('click', () => {
+        if (spinning) return;
+        const names = trialStage.querySelector('#tr-wheel-names').value.split('\n').map((x) => x.trim()).filter(Boolean);
+        if (!names.length) { showToast('Vui lòng nhập ít nhất 1 tên học sinh!', 'warning'); return; }
+        demoStudents = names;
+        spinning = true;
+        const box = trialStage.querySelector('#tr-wheel-result');
+        let ticks = 0;
+        const timer = setInterval(() => {
+          ticks++;
+          const pick = names[Math.floor(Math.random() * names.length)];
+          if (box) box.textContent = pick;
+          soundEngine.playWheelClick();
+          if (ticks >= 16) {
+            clearInterval(timer);
+            spinning = false;
+            const winner = names[Math.floor(Math.random() * names.length)];
+            if (box) box.textContent = `🎉 ${winner}`;
+            soundEngine.playVictory();
+            launchFireworks(1600);
+            showToast(`Chúc mừng ${winner} được gọi tên!`, 'success');
+          }
+        }, 75);
+      });
+    } else if (activeTrialTab === 'lesson') {
+      trialStage.innerHTML = `
+        <div class="grid-2" style="align-items:start;">
+          <div>
+            <div class="grid-2">
+              <div class="form-group"><label class="form-label">Khối lớp</label><input type="text" id="tr-ls-grade" class="form-control" value="Lớp 7" /></div>
+              <div class="form-group"><label class="form-label">Môn học</label><input type="text" id="tr-ls-subj" class="form-control" value="Khoa học tự nhiên" /></div>
+            </div>
+            <div class="form-group"><label class="form-label">Tên bài dạy thử nghiệm</label><input type="text" id="tr-ls-topic" class="form-control" value="Tốc độ và đo tốc độ" /></div>
+            <div class="flex flex-wrap gap-2">
+              <button type="button" class="btn btn-primary btn-sm" id="tr-ls-gen">${iconSvg('sparkles', 15)} Tạo nhanh Giáo án mẫu</button>
+              <button type="button" class="btn btn-gold btn-sm" id="tr-ls-word">${iconSvg('download', 15)} Tải thử Word (.doc)</button>
+              <a href="#giao-duc-so" class="btn btn-secondary btn-sm">Mở đầy đủ 15 Trợ lý Giáo viên</a>
+            </div>
+          </div>
+          <div id="tr-ls-out" contenteditable="true" style="background:#FFFFFF;color:#1F1610;border:1.5px solid var(--border-orange);border-radius:12px;padding:16px;min-height:185px;font-size:15.5px;line-height:1.55;">
+            <strong style="color:#C2410C;">KẾ HOẠCH BÀI DẠY MẪU – KHOA HỌC TỰ NHIÊN (LỚP 7)</strong><br/>
+            <strong>Bài dạy:</strong> Tốc độ và đo tốc độ (Chuẩn GDPT 2018 – Công văn 5512)<br/>
+            <strong>1. Hoạt động Khởi động (5 phút):</strong> Tình huống thực tế so sánh chuyển động nhanh – chậm.<br/>
+            <strong>2. Hình thành kiến thức:</strong> Công thức <em>v = s / t</em>, đơn vị đo tốc độ và thực hành đo bằng đồng hồ bấm giây.<br/>
+            <strong>3. Luyện tập – Vận dụng:</strong> Phiếu học tập phân hóa + trò chơi Rung chuông vàng củng cố cuối tiết.
+          </div>
+        </div>
+      `;
+      trialStage.querySelector('#tr-ls-gen')?.addEventListener('click', () => {
+        const g = trialStage.querySelector('#tr-ls-grade').value.trim() || 'Lớp 7';
+        const s = trialStage.querySelector('#tr-ls-subj').value.trim() || 'Môn học';
+        const t = trialStage.querySelector('#tr-ls-topic').value.trim() || 'Chủ đề bài học';
+        trialStage.querySelector('#tr-ls-out').innerHTML = `
+          <strong style="color:#C2410C;">KẾ HOẠCH BÀI DẠY MẪU – ${escapeHtml(s.toUpperCase())} (${escapeHtml(g.toUpperCase())})</strong><br/>
+          <strong>Chủ đề:</strong> ${escapeHtml(t)} · <em>Bộ sách GDPT 2018</em><br/>
+          <strong>I. Mục tiêu:</strong> Nắm vững kiến thức trọng tâm bài "${escapeHtml(t)}", phát triển năng lực tự học, hợp tác nhóm và vận dụng thực tiễn.<br/>
+          <strong>II. Tiến trình 4 hoạt động:</strong> (1) Khởi động bằng trò chơi tương tác → (2) Khám phá kiến thức mới → (3) Luyện tập qua phiếu nhóm → (4) Vận dụng mở rộng.<br/>
+          <em>(Bạn có thể nhấp trực tiếp vào khung này để sửa chữ rồi bấm "Tải thử Word (.doc)")</em>
+        `;
+        showToast('Đã tạo nhanh Giáo án mẫu chuẩn GDPT 2018!', 'success');
+      });
+      trialStage.querySelector('#tr-ls-word')?.addEventListener('click', () => {
+        const t = trialStage.querySelector('#tr-ls-topic').value.trim() || 'giao-an-mau';
+        exportWordDoc(`AI-MASTER-360-Giao-an-${t.replace(/\s+/g, '-')}.doc`, t, trialStage.querySelector('#tr-ls-out').innerHTML);
+        store.recordDownload();
+        showToast('Đã tải thử tệp Word (.doc) chuẩn Times New Roman!', 'success');
+      });
+    } else if (activeTrialTab === 'doc') {
+      trialStage.innerHTML = `
+        <div class="grid-2" style="align-items:start;">
+          <div>
+            <div class="form-group"><label class="form-label">Đơn vị ban hành</label><input type="text" id="tr-doc-org" class="form-control" value="TRƯỜNG THCS NGUYỄN DU" /></div>
+            <div class="form-group"><label class="form-label">Trích yếu Công văn / Thông báo</label><input type="text" id="tr-doc-sub" class="form-control" value="V/v tổ chức chuyên đề ứng dụng AI MASTER 360 trong giảng dạy" /></div>
+            <div class="flex flex-wrap gap-2">
+              <button type="button" class="btn btn-primary btn-sm" id="tr-doc-upd">${iconSvg('eye', 15)} Cập nhật bản xem trước A4</button>
+              <button type="button" class="btn btn-gold btn-sm" id="tr-doc-docx">${iconSvg('download', 15)} Tải thử file .DOCX thật</button>
+              <a href="#hanh-chinh?tab=editor" class="btn btn-secondary btn-sm">Mở Trình A4 hai cột (22 mẫu)</a>
+            </div>
+          </div>
+          <div id="tr-doc-a4" style="background:#FFFFFF;color:#1F1610;border:1.5px solid var(--border-orange);border-radius:12px;padding:18px;font-size:15px;line-height:1.55;">
+            <div style="display:flex;justify-content:space-between;text-align:center;font-size:13.5px;margin-bottom:8px;gap:10px;">
+              <div style="flex:1;">UBND HUYỆN / PHÒNG GD&amp;ĐT<br/><strong id="tr-a4-org">TRƯỜNG THCS NGUYỄN DU</strong><br/>Số: .../CV-THCS</div>
+              <div style="flex:1.2;"><strong>CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM</strong><br/><strong>Độc lập - Tự do - Hạnh phúc</strong><br/><em>Ngày ... tháng ... năm 2026</em></div>
+            </div>
+            <p style="margin:6px 0;"><strong id="tr-a4-sub">V/v tổ chức chuyên đề ứng dụng AI MASTER 360 trong giảng dạy</strong></p>
+            <p style="margin:6px 0;text-align:justify;">Thực hiện kế hoạch nhiệm vụ năm học, đơn vị đề nghị các tổ chuyên môn triển khai ứng dụng công cụ giảng dạy số và báo cáo kết quả thực hiện đúng thời hạn quy định./.</p>
+          </div>
+        </div>
+      `;
+      const syncA4 = () => {
+        const org = trialStage.querySelector('#tr-doc-org').value.trim() || 'ĐƠN VỊ BAN HÀNH';
+        const sub = trialStage.querySelector('#tr-doc-sub').value.trim() || 'V/v triển khai công tác chuyên môn';
+        trialStage.querySelector('#tr-a4-org').textContent = org.toUpperCase();
+        trialStage.querySelector('#tr-a4-sub').textContent = sub;
+      };
+      trialStage.querySelector('#tr-doc-upd')?.addEventListener('click', () => { syncA4(); showToast('Đã cập nhật bản xem trước A4 chuẩn Nghị định 30!', 'success'); });
+      trialStage.querySelector('#tr-doc-docx')?.addEventListener('click', () => {
+        syncA4();
+        exportPlainDocx('AI-MASTER-360-Cong-van-mau.docx', trialStage.querySelector('#tr-a4-sub').textContent, trialStage.querySelector('#tr-doc-a4').innerText);
+        store.recordDownload();
+        showToast('Đã xuất thử tệp Word .DOCX thật chuẩn Times New Roman!', 'success');
+      });
+    } else {
+      trialStage.innerHTML = `
+        <div class="grid-3">
+          <div class="card-soft" style="background:#FFFFFF;">
+            <h4 style="color:var(--orange-700);margin-bottom:6px;">✨ Trợ lý AI Gemini Trực tiếp</h4>
+            <p style="font-size:15.5px;">Sinh giáo án, đề thi, công văn trực tiếp trong web qua Cloudflare Proxy hoặc dùng thử ngay bằng Gemini API Key miễn phí cá nhân (BYOK).</p>
+            <a href="#cong-cu-ai?tab=live-ai" class="btn btn-primary btn-sm">Mở Studio AI Gemini</a>
+          </div>
+          <div class="card-soft" style="background:#FFFFFF;">
+            <h4 style="color:var(--orange-700);margin-bottom:6px;">💼 10 Nghiệp vụ Văn phòng AI</h4>
+            <p style="font-size:15.5px;">Tham mưu văn bản 7 bước, chấm điểm &amp; sửa lỗi văn bản (/100), xử lý văn bản đến, gộp bảng Excel và Thư ký cuộc họp thông minh.</p>
+            <a href="#tro-ly-van-phong-ai" class="btn btn-gold btn-sm">Dùng thử Văn phòng AI</a>
+          </div>
+          <div class="card-soft" style="background:#FFFFFF;">
+            <h4 style="color:var(--orange-700);margin-bottom:6px;">🏫 Quản trị Nhà trường Số</h4>
+            <p style="font-size:15.5px;">8 phân hệ chuyên sâu cho Ban Giám hiệu: kế hoạch năm học, nhân sự, thi đua khen thưởng, kiểm định chất lượng và cơ sở vật chất.</p>
+            <a href="#quan-tri-nha-truong" class="btn btn-secondary btn-sm">Xem Quản trị Nhà trường</a>
+          </div>
+        </div>
+      `;
+    }
+  }
+
+  container.querySelectorAll('[data-trtab]').forEach((b) => {
+    b.addEventListener('click', () => {
+      activeTrialTab = b.dataset.trtab;
+      renderTrialStage();
+    });
+  });
+  renderTrialStage();
+}
+
 function renderCoverPortalHome(container, state, publishedCustomTools) {
   let filterCat = 'Tất cả';
   let searchQ = '';
@@ -135,6 +337,8 @@ function renderCoverPortalHome(container, state, publishedCustomTools) {
 
   container.innerHTML = `
     <div class="container">
+      ${renderLiveTrialSectionHtml(siteConfig, isAdmin, true)}
+
       <!-- BÌA CHÍNH HỆ SINH THÁI AI MASTER 360 -->
       <section class="hero-banner hero-banner-photo" aria-label="Bìa chính hệ sinh thái AI MASTER 360">
         <img class="hero-bg-img" src="${escapeHtml(siteConfig.heroBannerUrl || './assets/images/hero-ecosystem.jpg?v=2')}" alt="" aria-hidden="true" />
@@ -513,6 +717,13 @@ function renderCoverPortalHome(container, state, publishedCustomTools) {
   }
 
   renderCoverHub();
+  bindLiveTrialSection(container);
+  container.querySelector('#trial-admin-upload-app')?.addEventListener('click', () => {
+    openAdminAppLinkModal({
+      presetCategory: 'Giáo dục số',
+      onSaved: () => renderHomePage(container)
+    });
+  });
 
   container.querySelector('#hero-intent-form')?.addEventListener('submit', (e) => {
     e.preventDefault();
@@ -706,6 +917,8 @@ export function renderHomePage(container) {
 
   container.innerHTML = `
     <div class="container">
+      ${renderLiveTrialSectionHtml(siteConfig, isAppLinkAdmin(), false)}
+
       <!-- HERO BANNER (FULL-BLEED ILLUSTRATION WITH LEGIBLE LEFT CONTENT PANEL) -->
       <section class="hero-banner hero-banner-photo" aria-label="Giới thiệu hệ sinh thái">
         <img class="hero-bg-img" src="${escapeHtml(siteConfig.heroBannerUrl || './assets/images/hero-ecosystem.jpg?v=2')}" alt="" aria-hidden="true" />
@@ -749,36 +962,6 @@ export function renderHomePage(container) {
           </div>
         </div>
       </section>
-
-      ${siteConfig.guestTrialConfig?.enabled !== false ? `
-      <!-- KHU VỰC CHO XEM MẪU & SỬ DỤNG THỬ TRỰC TIẾP (KHÔNG CẦN ĐĂNG NHẬP) -->
-      <section class="section-block" id="sec-live-trial">
-        <div class="card" style="border:2px solid var(--orange-500);background:linear-gradient(180deg,#FFFFFF 0%,#FFF7ED 100%);">
-          <div class="flex justify-between items-center flex-wrap gap-2 mb-2">
-            <div>
-              <span class="badge badge-free" style="font-size:14.5px;padding:5px 12px;margin-bottom:6px;">
-                ${iconSvg('eye', 14)} ${escapeHtml(siteConfig.guestTrialConfig?.badgeText || 'Cho xem & Dùng thử miễn phí – Không cần đăng nhập')}
-              </span>
-              <h2 class="section-title" style="margin:4px 0 2px;">${escapeHtml(siteConfig.guestTrialConfig?.headline || 'Trải nghiệm trực tiếp AI MASTER 360 trong 30 giây')}</h2>
-              <p class="section-subtitle" style="margin:0;">${escapeHtml(siteConfig.guestTrialConfig?.subtitle || 'Khách truy cập được xem trước 100% mẫu thực tế và dùng thử ngay trò chơi lớp học, soạn giáo án GDPT 2018, công văn A4 xuất DOCX mà không bắt buộc đăng ký.')}</p>
-            </div>
-            <div class="flex flex-wrap gap-2">
-              <a href="#tai-khoan" class="btn btn-gold btn-sm">${iconSvg('user', 15)} Đăng nhập để lưu đồng bộ</a>
-              <a href="#tro-choi" class="btn btn-primary btn-sm">${iconSvg('gamepad', 15)} Mở kho 14 Trò chơi</a>
-            </div>
-          </div>
-
-          <div class="tabs-bar" id="trial-tabs" style="margin-top:12px;">
-            <button type="button" class="tab-btn active" data-trtab="wheel">${iconSvg('gamepad', 15)} 1. Chơi thử Vòng quay lớp học</button>
-            <button type="button" class="tab-btn" data-trtab="lesson">${iconSvg('book', 15)} 2. Thử soạn Giáo án GDPT 2018</button>
-            <button type="button" class="tab-btn" data-trtab="doc">${iconSvg('building', 15)} 3. Thử Công văn A4 &amp; Xuất DOCX</button>
-            <button type="button" class="tab-btn" data-trtab="ai">${iconSvg('sparkles', 15)} 4. Xem mẫu AI &amp; Quản trị</button>
-          </div>
-
-          <div id="trial-stage" class="mt-2"></div>
-        </div>
-      </section>
-      ` : ''}
 
       <!-- 1. TÌM KIẾM NHANH, BỘ LỌC CHUYÊN MỤC & CÔNG CỤ YÊU THÍCH / NỔI BẬT -->
       <section class="section-block" id="sec-discovery">
@@ -1230,168 +1413,13 @@ export function renderHomePage(container) {
   }
 
   renderDiscoveryPanel();
-
-  /* ==================== LIVE GUEST TRIAL SANDBOX (4 INTERACTIVE DEMOS) ==================== */
-  const trialStage = container.querySelector('#trial-stage');
-  if (trialStage) {
-    let activeTrialTab = 'wheel';
-    let spinning = false;
-    let demoStudents = ['Nguyễn Minh Anh', 'Trần Gia Bảo', 'Lê Ngọc Hân', 'Phạm Quốc Huy', 'Hoàng Thảo Nhi', 'Vũ Đức Khang', 'Đỗ Bảo Châu', 'Bùi Quang Minh'];
-
-    function renderTrialStage() {
-      container.querySelectorAll('[data-trtab]').forEach((b) => b.classList.toggle('active', b.dataset.trtab === activeTrialTab));
-
-      if (activeTrialTab === 'wheel') {
-        trialStage.innerHTML = `
-          <div class="grid-2" style="align-items:center;">
-            <div class="card-soft text-center" style="background:#FFFFFF;border:1.5px solid var(--border-orange);padding:20px;">
-              <div style="font-size:15px;color:var(--text-muted);margin-bottom:6px;">Kết quả quay thử trực tiếp (Có âm thanh &amp; pháo hoa)</div>
-              <div id="tr-wheel-result" style="font-size:28px;font-weight:700;color:var(--orange-700);min-height:46px;padding:10px 14px;border-radius:12px;background:#FFF7ED;border:2px dashed var(--orange-400);margin-bottom:14px;">Sẵn sàng quay gọi tên!</div>
-              <div class="flex flex-wrap gap-2 justify-center">
-                <button type="button" class="btn btn-primary" id="tr-spin-btn">${iconSvg('play', 16)} Quay thử ngay</button>
-                <a href="#tro-choi?game=vong-quay" class="btn btn-gold">${iconSvg('gamepad', 16)} Mở toàn màn hình 14 Trò chơi</a>
-              </div>
-            </div>
-            <div>
-              <label class="form-label">Thử sửa danh sách học sinh của bạn (mỗi tên 1 dòng):</label>
-              <textarea id="tr-wheel-names" class="form-textarea" style="min-height:130px;">${escapeHtml(demoStudents.join('\n'))}</textarea>
-              <div class="text-muted mt-1" style="font-size:14.5px;">✓ Chạy trực tiếp 100% trên trình duyệt · ✓ Không cần đăng nhập · ✓ Xuất bản HTML chơi khi mất mạng.</div>
-            </div>
-          </div>
-        `;
-        trialStage.querySelector('#tr-spin-btn')?.addEventListener('click', () => {
-          if (spinning) return;
-          const names = trialStage.querySelector('#tr-wheel-names').value.split('\n').map((x) => x.trim()).filter(Boolean);
-          if (!names.length) { showToast('Vui lòng nhập ít nhất 1 tên học sinh!', 'warning'); return; }
-          demoStudents = names;
-          spinning = true;
-          const box = trialStage.querySelector('#tr-wheel-result');
-          let ticks = 0;
-          const timer = setInterval(() => {
-            ticks++;
-            const pick = names[Math.floor(Math.random() * names.length)];
-            if (box) box.textContent = pick;
-            soundEngine.playWheelClick();
-            if (ticks >= 16) {
-              clearInterval(timer);
-              spinning = false;
-              const winner = names[Math.floor(Math.random() * names.length)];
-              if (box) box.textContent = `🎉 ${winner}`;
-              soundEngine.playVictory();
-              launchFireworks(1600);
-              showToast(`Chúc mừng ${winner} được gọi tên!`, 'success');
-            }
-          }, 75);
-        });
-      } else if (activeTrialTab === 'lesson') {
-        trialStage.innerHTML = `
-          <div class="grid-2" style="align-items:start;">
-            <div>
-              <div class="grid-2">
-                <div class="form-group"><label class="form-label">Khối lớp</label><input type="text" id="tr-ls-grade" class="form-control" value="Lớp 7" /></div>
-                <div class="form-group"><label class="form-label">Môn học</label><input type="text" id="tr-ls-subj" class="form-control" value="Khoa học tự nhiên" /></div>
-              </div>
-              <div class="form-group"><label class="form-label">Tên bài dạy thử nghiệm</label><input type="text" id="tr-ls-topic" class="form-control" value="Tốc độ và đo tốc độ" /></div>
-              <div class="flex flex-wrap gap-2">
-                <button type="button" class="btn btn-primary btn-sm" id="tr-ls-gen">${iconSvg('sparkles', 15)} Tạo nhanh Giáo án mẫu</button>
-                <button type="button" class="btn btn-gold btn-sm" id="tr-ls-word">${iconSvg('download', 15)} Tải thử Word (.doc)</button>
-                <a href="#giao-duc-so" class="btn btn-secondary btn-sm">Mở đầy đủ 15 Trợ lý Giáo viên</a>
-              </div>
-            </div>
-            <div id="tr-ls-out" contenteditable="true" style="background:#FFFFFF;color:#1F1610;border:1.5px solid var(--border-orange);border-radius:12px;padding:16px;min-height:190px;font-size:15.5px;line-height:1.55;">
-              <strong style="color:#C2410C;">KẾ HOẠCH BÀI DẠY MẪU – KHOA HỌC TỰ NHIÊN (LỚP 7)</strong><br/>
-              <strong>Bài dạy:</strong> Tốc độ và đo tốc độ (Chuẩn GDPT 2018 – Công văn 5512)<br/>
-              <strong>1. Hoạt động Khởi động (5 phút):</strong> Tình huống thực tế so sánh chuyển động nhanh – chậm.<br/>
-              <strong>2. Hình thành kiến thức:</strong> Công thức <em>v = s / t</em>, đơn vị đo tốc độ và thực hành đo bằng đồng hồ bấm giây.<br/>
-              <strong>3. Luyện tập – Vận dụng:</strong> Phiếu học tập phân hóa + trò chơi Rung chuông vàng củng cố cuối tiết.
-            </div>
-          </div>
-        `;
-        trialStage.querySelector('#tr-ls-gen')?.addEventListener('click', () => {
-          const g = trialStage.querySelector('#tr-ls-grade').value.trim() || 'Lớp 7';
-          const s = trialStage.querySelector('#tr-ls-subj').value.trim() || 'Môn học';
-          const t = trialStage.querySelector('#tr-ls-topic').value.trim() || 'Chủ đề bài học';
-          trialStage.querySelector('#tr-ls-out').innerHTML = `
-            <strong style="color:#C2410C;">KẾ HOẠCH BÀI DẠY MẪU – ${escapeHtml(s.toUpperCase())} (${escapeHtml(g.toUpperCase())})</strong><br/>
-            <strong>Chủ đề:</strong> ${escapeHtml(t)} · <em>Bộ sách GDPT 2018</em><br/>
-            <strong>I. Mục tiêu:</strong> Nắm vững kiến thức trọng tâm bài "${escapeHtml(t)}", phát triển năng lực tự học, hợp tác nhóm và vận dụng thực tiễn.<br/>
-            <strong>II. Tiến trình 4 hoạt động:</strong> (1) Khởi động bằng trò chơi tương tác → (2) Khám phá kiến thức mới → (3) Luyện tập qua phiếu nhóm → (4) Vận dụng mở rộng.<br/>
-            <em>(Bạn có thể nhấp trực tiếp vào khung này để sửa chữ rồi bấm "Tải thử Word (.doc)")</em>
-          `;
-          showToast('Đã tạo nhanh Giáo án mẫu chuẩn GDPT 2018!', 'success');
-        });
-        trialStage.querySelector('#tr-ls-word')?.addEventListener('click', () => {
-          const t = trialStage.querySelector('#tr-ls-topic').value.trim() || 'giao-an-mau';
-          exportWordDoc(`AI-MASTER-360-Giao-an-${t.replace(/\s+/g, '-')}.doc`, t, trialStage.querySelector('#tr-ls-out').innerHTML);
-          store.recordDownload();
-          showToast('Đã tải thử tệp Word (.doc) chuẩn Times New Roman!', 'success');
-        });
-      } else if (activeTrialTab === 'doc') {
-        trialStage.innerHTML = `
-          <div class="grid-2" style="align-items:start;">
-            <div>
-              <div class="form-group"><label class="form-label">Đơn vị ban hành</label><input type="text" id="tr-doc-org" class="form-control" value="TRƯỜNG THCS NGUYỄN DU" /></div>
-              <div class="form-group"><label class="form-label">Trích yếu Công văn / Thông báo</label><input type="text" id="tr-doc-sub" class="form-control" value="V/v tổ chức chuyên đề ứng dụng AI MASTER 360 trong giảng dạy" /></div>
-              <div class="flex flex-wrap gap-2">
-                <button type="button" class="btn btn-primary btn-sm" id="tr-doc-upd">${iconSvg('eye', 15)} Cập nhật bản xem trước A4</button>
-                <button type="button" class="btn btn-gold btn-sm" id="tr-doc-docx">${iconSvg('download', 15)} Tải thử file .DOCX thật</button>
-                <a href="#hanh-chinh?tab=editor" class="btn btn-secondary btn-sm">Mở Trình A4 hai cột (22 mẫu)</a>
-              </div>
-            </div>
-            <div id="tr-doc-a4" style="background:#FFFFFF;color:#1F1610;border:1.5px solid var(--border-orange);border-radius:12px;padding:18px;font-size:15px;line-height:1.55;">
-              <div style="display:flex;justify-content:space-between;text-align:center;font-size:13.5px;margin-bottom:8px;gap:10px;">
-                <div style="flex:1;">UBND HUYỆN / PHÒNG GD&amp;ĐT<br/><strong id="tr-a4-org">TRƯỜNG THCS NGUYỄN DU</strong><br/>Số: .../CV-THCS</div>
-                <div style="flex:1.2;"><strong>CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM</strong><br/><strong>Độc lập - Tự do - Hạnh phúc</strong><br/><em>Ngày ... tháng ... năm 2026</em></div>
-              </div>
-              <p style="margin:6px 0;"><strong id="tr-a4-sub">V/v tổ chức chuyên đề ứng dụng AI MASTER 360 trong giảng dạy</strong></p>
-              <p style="margin:6px 0;text-align:justify;">Thực hiện kế hoạch nhiệm vụ năm học, đơn vị đề nghị các tổ chuyên môn triển khai ứng dụng công cụ giảng dạy số và báo cáo kết quả thực hiện đúng thời hạn quy định./.</p>
-            </div>
-          </div>
-        `;
-        const syncA4 = () => {
-          const org = trialStage.querySelector('#tr-doc-org').value.trim() || 'ĐƠN VỊ BAN HÀNH';
-          const sub = trialStage.querySelector('#tr-doc-sub').value.trim() || 'V/v triển khai công tác chuyên môn';
-          trialStage.querySelector('#tr-a4-org').textContent = org.toUpperCase();
-          trialStage.querySelector('#tr-a4-sub').textContent = sub;
-        };
-        trialStage.querySelector('#tr-doc-upd')?.addEventListener('click', () => { syncA4(); showToast('Đã cập nhật bản xem trước A4 chuẩn Nghị định 30!', 'success'); });
-        trialStage.querySelector('#tr-doc-docx')?.addEventListener('click', () => {
-          syncA4();
-          exportPlainDocx('AI-MASTER-360-Cong-van-mau.docx', trialStage.querySelector('#tr-a4-sub').textContent, trialStage.querySelector('#tr-doc-a4').innerText);
-          store.recordDownload();
-          showToast('Đã xuất thử tệp Word .DOCX thật chuẩn Times New Roman!', 'success');
-        });
-      } else {
-        trialStage.innerHTML = `
-          <div class="grid-3">
-            <div class="card-soft" style="background:#FFFFFF;">
-              <h4 style="color:var(--orange-700);margin-bottom:6px;">✨ Trợ lý AI Gemini Trực tiếp</h4>
-              <p style="font-size:15.5px;">Sinh giáo án, đề thi, công văn trực tiếp trong web qua Cloudflare Proxy hoặc dùng thử ngay bằng Gemini API Key miễn phí cá nhân (BYOK).</p>
-              <a href="#cong-cu-ai?tab=live-ai" class="btn btn-primary btn-sm">Mở Studio AI Gemini</a>
-            </div>
-            <div class="card-soft" style="background:#FFFFFF;">
-              <h4 style="color:var(--orange-700);margin-bottom:6px;">💼 10 Nghiệp vụ Văn phòng AI</h4>
-              <p style="font-size:15.5px;">Tham mưu văn bản 7 bước, chấm điểm &amp; sửa lỗi văn bản (/100), xử lý văn bản đến, gộp bảng Excel và Thư ký cuộc họp thông minh.</p>
-              <a href="#tro-ly-van-phong-ai" class="btn btn-gold btn-sm">Dùng thử Văn phòng AI</a>
-            </div>
-            <div class="card-soft" style="background:#FFFFFF;">
-              <h4 style="color:var(--orange-700);margin-bottom:6px;">🏫 Quản trị Nhà trường Số</h4>
-              <p style="font-size:15.5px;">8 phân hệ chuyên sâu cho Ban Giám hiệu: kế hoạch năm học, nhân sự, thi đua khen thưởng, kiểm định chất lượng và cơ sở vật chất.</p>
-              <a href="#quan-tri-nha-truong" class="btn btn-secondary btn-sm">Xem Quản trị Nhà trường</a>
-            </div>
-          </div>
-        `;
-      }
-    }
-
-    container.querySelectorAll('[data-trtab]').forEach((b) => {
-      b.addEventListener('click', () => {
-        activeTrialTab = b.dataset.trtab;
-        renderTrialStage();
-      });
+  bindLiveTrialSection(container);
+  container.querySelector('#trial-admin-upload-app')?.addEventListener('click', () => {
+    openAdminAppLinkModal({
+      presetCategory: 'Giáo dục số',
+      onSaved: () => renderHomePage(container)
     });
-    renderTrialStage();
-  }
+  });
 
   container.querySelector('#home-tool-search')?.addEventListener('input', (e) => {
     searchQ = e.target.value;
