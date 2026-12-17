@@ -4,6 +4,7 @@
 import { store } from '../store.js';
 import { escapeHtml, openModal, showToast } from '../utils/ui.js';
 import { isAppLinkAdmin, renderDomainAppSection, bindDomainAppSection } from '../components/domainAppHub.js';
+import { renderDomainAudioSection, bindDomainAudioSection } from '../components/domainAudioHub.js';
 import { openVideoModal } from '../utils/portalMedia.js';
 import { undoManager } from '../utils/undoManager.js';
 
@@ -126,6 +127,12 @@ export function renderCoursesPage(container) {
           subtitle: 'Đường dẫn lớp học trực tuyến, playlist video YouTube, TikTok, Facebook và tài liệu tập huấn do Admin cập nhật.'
         })}
 
+        ${renderDomainAudioSection({
+          category: 'Khóa học',
+          title: '🔊 Ô Audio / Podcast Hướng dẫn — Khóa học',
+          subtitle: 'Tệp âm thanh tóm tắt bài học và hướng dẫn thực hành nghe nhanh trên điện thoại do Admin cập nhật.'
+        })}
+
         <div class="notice notice-info">
           📘 <strong>Tiến độ học tập:</strong> Khi bạn đánh dấu hoàn thành từng bài học, tiến độ được lưu tự động trên thiết bị này. Các khóa học trả phí chỉ mở đăng ký trực tuyến sau khi chủ website cấu hình thanh toán hợp lệ.
         </div>
@@ -182,6 +189,7 @@ export function renderCoursesPage(container) {
     `;
 
     bindDomainAppSection(container, { category: 'Khóa học', onChanged: render });
+    bindDomainAudioSection(container, { category: 'Khóa học', onChanged: render });
 
     container.querySelector('#co-add-btn')?.addEventListener('click', () => openCourseEditModal(null));
 

@@ -13,7 +13,7 @@ import { renderToolCard, bindToolCardEvents } from './toolCard.js';
 import { supabaseService } from '../services/supabaseClient.js';
 import { notificationFeed } from '../services/notificationFeed.js';
 import { resourceStorage } from '../services/resourceStorage.js';
-import { getVideoEmbedInfo, openVideoModal } from '../utils/portalMedia.js';
+import { getVideoEmbedInfo, openVideoModal, openAudioModal } from '../utils/portalMedia.js';
 import { escapeHtml, openModal, showToast } from '../utils/ui.js';
 import { iconSvg } from '../utils/icons.js';
 import { undoManager } from '../utils/undoManager.js';
@@ -166,9 +166,11 @@ export function openAdminAppLinkModal({ presetCategory = 'Giáo dục số', edi
   const initHint = getDomainHint(initCat);
   const initUrl = editingTool?.websiteUrl || editingTool?.aiStudioUrl || editingTool?.driveUrl || editingTool?.externalUrl || '';
   const initVideoUrl = editingTool?.youtubeUrl || editingTool?.videoUrl || '';
+  const initAudioUrl = editingTool?.audioUrl || '';
   let avatarData = editingTool?.avatarUrl || '';
   let qrData = editingTool?.qrImageUrl || '';
   let uploadedVideoMeta = editingTool?.videoFileMeta ? { ...editingTool.videoFileMeta } : null;
+  let uploadedAudioMeta = editingTool?.audioFileMeta ? { ...editingTool.audioFileMeta } : null;
 
   openModal({
     title: isEdit ? `Chỉnh sửa Link App: ${editingTool.name}` : `Đăng Link App mới vào "${initCat}"`,
@@ -236,6 +238,28 @@ export function openAdminAppLinkModal({ presetCategory = 'Giáo dục số', edi
             ${uploadedVideoMeta
               ? `✓ Đã gắn tệp video: <strong>${escapeHtml(uploadedVideoMeta.name)}</strong> (${escapeHtml(uploadedVideoMeta.sizeLabel || '')})${uploadedVideoMeta.storage === 'supabase' ? ' · ☁ Đã đồng bộ Cloud' : ' · 💾 Lưu cục bộ'}.`
               : 'Hỗ trợ tự nhận diện link YouTube, TikTok, Facebook Reels/Video, Google Drive hoặc tải trực tiếp video MP4/WebM từ máy tính.'}
+          </div>
+        </div>
+
+        <!-- KHUNG ÂM THANH / NHẠC NỀN / THUYẾT MINH ĐI KÈM (TÙY CHỌN – MP3 / WAV / LINK) -->
+        <div class="card-soft mb-3" style="border:1.5px dashed #F59E0B;border-radius:14px;background:#FFFBEB;padding:13px;">
+          <div class="flex justify-between items-center flex-wrap gap-1 mb-2">
+            <strong style="color:#B45309;font-size:15.5px;">${iconSvg('volume2', 16)} Ô Âm thanh / Nhạc nền / Thuyết minh (Tùy chọn cho App cần âm thanh)</strong>
+            <span class="badge badge-free" style="font-size:12.5px;">MP3 · WAV · Google Drive Audio</span>
+          </div>
+          <div class="form-group" style="margin-bottom:8px;">
+            <input type="text" id="aal-audio" class="form-control" value="${escapeHtml(initAudioUrl)}" placeholder="Dán link âm thanh (.mp3 / .wav / Google Drive Audio) hoặc tải tệp bên dưới..." />
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <label class="btn btn-secondary btn-sm" style="cursor:pointer;margin:0;">
+              ${iconSvg('upload', 14)} Tải tệp Âm thanh (.mp3, .wav)
+              <input type="file" id="aal-audio-file" accept="audio/mpeg,audio/wav,.mp3,.wav" style="display:none;" />
+            </label>
+            <button type="button" id="aal-aud-preview-btn" class="btn btn-gold btn-sm" style="${initAudioUrl || uploadedAudioMeta ? '' : 'display:none;'}">${iconSvg('play', 14)} Nghe thử</button>
+            <button type="button" id="aal-aud-clear-btn" class="btn btn-ghost btn-sm" style="${uploadedAudioMeta ? '' : 'display:none;'}">✕ Gỡ âm thanh</button>
+          </div>
+          <div id="aal-audio-note" class="text-muted mt-1" style="font-size:13px;">
+            ${uploadedAudioMeta ? `✓ Đã gắn âm thanh: <strong>${escapeHtml(uploadedAudioMeta.name)}</strong> (${escapeHtml(uploadedAudioMeta.sizeLabel || '')}).` : 'Phù hợp cho Trò chơi, Mầm non, Tiếng Anh, Bài giảng có lời đọc hoặc nhạc nền.'}
           </div>
         </div>
 
@@ -376,6 +400,57 @@ export function openAdminAppLinkModal({ presetCategory = 'Giáo dục số', edi
         openVideoModal({ title, videoUrl: rawV, videoFileMeta: uploadedVideoMeta });
       });
 
+      // Optional Audio link / MP3-WAV file upload for App Links
+      const audInput = root.querySelector('#aal-audio');
+      const audNote = root.querySelector('#aal-audio-note');
+      const audPrevBtn = root.querySelector('#aal-aud-preview-btn');
+      const audClearBtn = root.querySelector('#aal-aud-clear-btn');
+
+      const refreshAudioUi = () => {
+        const hasA = Boolean(normalizeUrlInput(audInput?.value || '') || uploadedAudioMeta);
+        if (audPrevBtn) audPrevBtn.style.display = hasA ? '' : 'none';
+        if (audClearBtn) audClearBtn.style.display = uploadedAudioMeta ? '' : 'none';
+      };
+      audInput?.addEventListener('input', refreshAudioUi);
+
+      root.querySelector('#aal-audio-file')?.addEventListener('change', async (e) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        const ext = resourceStorage.getFileExtension(file.name);
+        if (!['mp3', 'wav'].includes(ext)) {
+          showToast('Chỉ hỗ trợ tệp âm thanh .MP3 hoặc .WAV (≤ 50 MB).', 'warning');
+          e.target.value = '';
+          return;
+        }
+        try {
+          const meta = await resourceStorage.storeFile(file);
+          uploadedAudioMeta = meta;
+          if (meta.publicUrl && audInput && !audInput.value.trim()) audInput.value = meta.publicUrl;
+          if (audNote) audNote.innerHTML = `✓ Đã tải âm thanh: <strong>${escapeHtml(meta.name)}</strong> (${escapeHtml(meta.sizeLabel)})${meta.storage === 'supabase' ? ' · ☁ Cloud' : ' · 💾 Cục bộ'}.`;
+          refreshAudioUi();
+          showToast(`Đã gắn tệp âm thanh "${meta.name}"!`, 'success');
+        } catch (err) {
+          showToast(`Tải âm thanh thất bại: ${err.message}`, 'error');
+        } finally {
+          e.target.value = '';
+        }
+      });
+
+      audClearBtn?.addEventListener('click', () => {
+        if (uploadedAudioMeta?.publicUrl && audInput?.value.trim() === uploadedAudioMeta.publicUrl) audInput.value = '';
+        uploadedAudioMeta = null;
+        if (audNote) audNote.textContent = 'Đã gỡ tệp âm thanh.';
+        refreshAudioUi();
+      });
+
+      audPrevBtn?.addEventListener('click', () => {
+        openAudioModal({
+          title: (root.querySelector('#aal-name')?.value || 'Âm thanh đi kèm').trim(),
+          audioUrl: normalizeUrlInput(audInput?.value || ''),
+          audioFileMeta: uploadedAudioMeta
+        });
+      });
+
       root.querySelector('#aal-avatar-file')?.addEventListener('change', async (e) => {
         const f = e.target.files?.[0];
         if (!f) return;
@@ -430,6 +505,7 @@ export function openAdminAppLinkModal({ presetCategory = 'Giáo dục số', edi
         }
 
         const finalVideoUrl = videoUrl || uploadedVideoMeta?.publicUrl || '';
+        const finalAudioUrl = normalizeUrlInput(root.querySelector('#aal-audio')?.value) || uploadedAudioMeta?.publicUrl || '';
         const nowIso = new Date().toISOString();
         const toolObj = {
           ...(editingTool || {}),
@@ -444,6 +520,8 @@ export function openAdminAppLinkModal({ presetCategory = 'Giáo dục số', edi
           youtubeUrl: finalVideoUrl,
           videoUrl: finalVideoUrl,
           videoFileMeta: uploadedVideoMeta || null,
+          audioUrl: finalAudioUrl,
+          audioFileMeta: uploadedAudioMeta || null,
           avatarUrl: typedAvatar || avatarData || '',
           qrImageUrl: typedQr || qrData || '',
           accessType,

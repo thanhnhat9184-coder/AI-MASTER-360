@@ -5,6 +5,9 @@
 import { audioManager, AUDIO_CATALOG, BGM_TRACKS } from '../utils/audio.js';
 import { escapeHtml, openModal, showToast } from '../utils/ui.js';
 import { iconSvg } from '../utils/icons.js';
+import { isAppLinkAdmin } from './domainAppHub.js';
+import { getSystemAudioList, openAdminAudioModal } from './domainAudioHub.js';
+import { openAudioModal } from '../utils/portalMedia.js';
 
 export function openAudioControlPanel() {
   const groups = [...new Set(AUDIO_CATALOG.map((x) => x.group))];
@@ -18,7 +21,31 @@ export function openAudioControlPanel() {
 
       function draw() {
         const st = audioManager.getState();
+        const isAdmin = isAppLinkAdmin();
+        const customAudios = getSystemAudioList('Tất cả');
         mount.innerHTML = `
+          ${(isAdmin || customAudios.length > 0) ? `
+            <div class="card-soft mb-3" style="border:2px solid #F59E0B;background:#FFFBEB;">
+              <div class="flex justify-between items-center flex-wrap gap-2 mb-2">
+                <div>
+                  <h3 style="margin:0;color:#B45309;">${iconSvg('music', 19)} Kho Âm thanh &amp; Nhạc nền toàn hệ thống (${customAudios.length} bản do Admin cập nhật)</h3>
+                  <div class="text-muted" style="font-size:14px;">Các tệp MP3/WAV hoặc đường dẫn nhạc nền do Quản trị viên cập nhật và đồng bộ chung cho toàn hệ thống.</div>
+                </div>
+                ${isAdmin ? `<button type="button" id="ap-admin-add-audio" class="btn btn-primary btn-sm">${iconSvg('upload', 15)} + Tải Âm thanh lên hệ thống (Admin)</button>` : ''}
+              </div>
+              ${customAudios.length ? `
+                <div class="flex flex-wrap gap-2">
+                  ${customAudios.map((tr) => `
+                    <div class="flex items-center gap-1" style="background:#FFFFFF;border:1.5px solid var(--border-orange);border-radius:10px;padding:5px 8px;">
+                      <button type="button" class="btn btn-primary btn-sm ap-custom-play" data-cid="${escapeHtml(tr.id)}">${iconSvg('play', 13)} ${escapeHtml(tr.title)} <small>(${escapeHtml(tr.category)})</small></button>
+                      ${isAdmin ? `<button type="button" class="btn btn-ghost btn-sm ap-custom-edit" data-cid="${escapeHtml(tr.id)}" title="Sửa âm thanh">✏️</button>` : ''}
+                    </div>
+                  `).join('')}
+                </div>
+              ` : '<div class="text-muted" style="font-size:14.5px;">Chưa có bản âm thanh tùy chỉnh nào. Admin bấm <strong>+ Tải Âm thanh lên hệ thống</strong> để đăng nhạc nền MP3/WAV dùng chung!</div>'}
+            </div>
+          ` : ''}
+
           <div class="grid-2 mb-3" style="align-items:start;">
             <!-- Master Controls & Sliders -->
             <div class="card-soft">
@@ -52,9 +79,9 @@ export function openAudioControlPanel() {
               </div>
               <div style="display:flex;flex-direction:column;gap:8px;">
                 ${BGM_TRACKS.map((tr) => `
-                  <button type="button" class="btn ${st.currentBgm === tr.id ? 'btn-primary' : 'btn-secondary'} btn-sm ap-bgm-btn" data-bgm="${tr.id}" style="justify-content:space-between;text-align:left;">
-                    <span><strong>${escapeHtml(tr.label)}</strong> <small style="opacity:0.85;">– ${escapeHtml(tr.desc)}</small></span>
-                    <span>${st.currentBgm === tr.id ? '▶ Đang phát' : '▶ Phát'}</span>
+                  <button type="button" class="btn ${st.currentBgm === tr.id ? 'btn-primary' : 'btn-secondary'} btn-sm ap-bgm-btn" data-bgm="${tr.id}" style="justify-content:space-between;text-align:left;white-space:normal;flex-wrap:wrap;gap:6px;width:100%;">
+                    <span style="min-width:0;"><strong>${escapeHtml(tr.label)}</strong> <small style="opacity:0.85;">– ${escapeHtml(tr.desc)}</small></span>
+                    <span style="flex-shrink:0;">${st.currentBgm === tr.id ? '▶ Đang phát' : '▶ Phát'}</span>
                   </button>
                 `).join('')}
               </div>
@@ -79,6 +106,22 @@ export function openAudioControlPanel() {
             </div>
           </div>
         `;
+
+        mount.querySelector('#ap-admin-add-audio')?.addEventListener('click', () => {
+          openAdminAudioModal({ presetCategory: 'Toàn hệ thống', onSaved: () => openAudioControlPanel() });
+        });
+        mount.querySelectorAll('.ap-custom-play').forEach((b) => {
+          b.addEventListener('click', () => {
+            const tr = customAudios.find((x) => x.id === b.dataset.cid);
+            if (tr) openAudioModal({ title: tr.title, audioUrl: tr.audioUrl || '', audioFileMeta: tr.audioFileMeta || null, desc: tr.desc, loop: Boolean(tr.loop) });
+          });
+        });
+        mount.querySelectorAll('.ap-custom-edit').forEach((b) => {
+          b.addEventListener('click', () => {
+            const tr = customAudios.find((x) => x.id === b.dataset.cid);
+            if (tr) openAdminAudioModal({ presetCategory: tr.category, editingAudio: tr, onSaved: () => openAudioControlPanel() });
+          });
+        });
 
         mount.querySelector('#ap-mute-toggle')?.addEventListener('click', () => {
           audioManager.setEnabled(!audioManager.isEnabled());

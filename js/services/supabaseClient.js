@@ -342,9 +342,22 @@ class SupabaseService {
           if (Array.isArray(cloudCfg.announcements)) {
             s.announcements = cloudCfg.announcements.filter((a) => a && !['ann-1', 'ann-2', 'ann-3'].includes(a.id));
           }
+          if (Array.isArray(cloudCfg.shopProducts)) {
+            s.products = cloudCfg.shopProducts;
+          }
+          const cloudPay = cloudCfg.paymentConfig && typeof cloudCfg.paymentConfig === 'object' ? cloudCfg.paymentConfig : null;
+          const mergedPaymentConfig = cloudPay && String(cloudPay.accountNumber || '').trim()
+            ? { ...(s.siteConfig.paymentConfig || {}), ...cloudPay }
+            : (s.siteConfig.paymentConfig || {});
+          const mergedMembershipConfig = {
+            ...(s.siteConfig.membershipConfig || {}),
+            ...(cloudCfg.membershipConfig && typeof cloudCfg.membershipConfig === 'object' ? cloudCfg.membershipConfig : {})
+          };
           s.siteConfig = {
             ...s.siteConfig,
             ...cloudCfg,
+            paymentConfig: mergedPaymentConfig,
+            membershipConfig: mergedMembershipConfig,
             // Preserve Portal Cover Mode unless explicitly toggled in cloud settings
             portalCoverMode: cloudCfg.portalCoverMode !== undefined ? cloudCfg.portalCoverMode : s.siteConfig.portalCoverMode,
             // Always preserve active cloudDbConfig so we never accidentally disconnect
@@ -473,7 +486,12 @@ class SupabaseService {
   async adminSaveSiteSettings() {
     if (!this.isConfigured() || !this.getSession()?.access_token) return { ok: false, localOnly: true };
     const s = store.getState();
-    const configPayload = { ...s.siteConfig, resourceTaxonomy: s.resourceTaxonomy, announcements: s.announcements || [] };
+    const configPayload = {
+      ...s.siteConfig,
+      resourceTaxonomy: s.resourceTaxonomy,
+      announcements: s.announcements || [],
+      shopProducts: s.products || []
+    };
     await this._fetchJson('/rest/v1/site_settings', {
       method: 'POST',
       headers: { Prefer: 'resolution=merge-duplicates' },

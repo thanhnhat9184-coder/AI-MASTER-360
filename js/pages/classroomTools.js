@@ -9,6 +9,7 @@ import { renderQRSvg } from '../utils/qr.js';
 import { escapeHtml, showToast, toggleFullscreen, launchFireworks } from '../utils/ui.js';
 import { exportTextFile } from '../utils/export.js';
 import { renderDomainAppSection, bindDomainAppSection } from '../components/domainAppHub.js';
+import { renderDomainAudioSection, bindDomainAudioSection } from '../components/domainAudioHub.js';
 
 export function renderClassroomToolsPage(container, params = {}) {
   let activeId = params.tool || 'countdown';
@@ -42,6 +43,12 @@ export function renderClassroomToolsPage(container, params = {}) {
           subtitle: 'Đường dẫn các app hỗ trợ giờ dạy, điểm danh, quản lý lớp và công cụ máy chiếu do Admin cập nhật.'
         })}
 
+        ${renderDomainAudioSection({
+          category: 'Tiện ích lớp học',
+          title: '🔊 Ô Âm thanh & Chuông báo — Tiện ích Lớp học',
+          subtitle: 'Nhạc nền thảo luận nhóm, chuông báo hết giờ và hiệu lệnh lớp học do Admin cập nhật cho toàn hệ thống.'
+        })}
+
         <div class="grid-2" style="grid-template-columns: 330px 1fr;align-items:start;">
           <aside class="card-soft" style="max-height:760px;overflow-y:auto;">
             <h3 style="color:var(--orange-700);margin-bottom:10px;">Chọn tiện ích nhanh</h3>
@@ -69,6 +76,7 @@ export function renderClassroomToolsPage(container, params = {}) {
     `;
 
     bindDomainAppSection(container, { category: 'Tiện ích lớp học', onChanged: render });
+    bindDomainAudioSection(container, { category: 'Tiện ích lớp học', onChanged: render });
 
     container.querySelectorAll('.util-pick').forEach((b) => {
       b.addEventListener('click', () => { activeId = b.dataset.uid; render(); });

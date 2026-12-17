@@ -6,11 +6,17 @@
  */
 import { store } from '../store.js';
 import { escapeHtml, formatCurrency, openModal, showToast, copyToClipboard } from '../utils/ui.js';
-import { renderQRSvg } from '../utils/qr.js';
-import { renderPricingCardsHtml, openUpgradeModal } from '../components/pricingModal.js';
+import {
+  renderPricingCardsHtml,
+  openUpgradeModal,
+  renderBankQrBlockHtml,
+  bindBankQrBlock,
+  openAdminPricingConfigModal
+} from '../components/pricingModal.js';
 import { adminNotifyService } from '../services/notifyService.js';
 import { renderDomainAppSection, bindDomainAppSection, isAppLinkAdmin } from '../components/domainAppHub.js';
 import { undoManager } from '../utils/undoManager.js';
+import { supabaseService } from '../services/supabaseClient.js';
 
 export function renderShopPage(container) {
   let cat = 'Tất cả';
@@ -62,7 +68,7 @@ export function renderShopPage(container) {
       `,
       onMount: (root, close) => {
         root.querySelector('#sp-cancel')?.addEventListener('click', close);
-        root.querySelector('#shop-prod-form')?.addEventListener('submit', (e) => {
+        root.querySelector('#shop-prod-form')?.addEventListener('submit', async (e) => {
           e.preventDefault();
           const item = {
             id: existing?.id || ('sp-' + Date.now()),
@@ -83,16 +89,26 @@ export function renderShopPage(container) {
           if (prevSnap) {
             undoManager.push({
               label: `Sửa sản phẩm "${prevSnap.name}"`,
-              restore: () => {
+              restore: async () => {
                 store.update((s) => {
                   const idx = s.products.findIndex((x) => x.id === prevSnap.id);
                   if (idx >= 0) s.products[idx] = prevSnap;
                 });
+                try { await supabaseService.adminSaveSiteSettings(); } catch {}
               }
             });
           }
+          let synced = false;
+          try {
+            const res = await supabaseService.adminSaveSiteSettings();
+            synced = Boolean(res?.ok);
+          } catch { synced = false; }
           close();
-          showToast(isEdit ? `Đã cập nhật sản phẩm "${item.name}"!` : `Đã thêm sản phẩm "${item.name}"!`, 'success');
+          showToast(
+            (isEdit ? `Đã cập nhật giá & thông tin "${item.name}"` : `Đã thêm sản phẩm "${item.name}"`) +
+            (synced ? ' và đồng bộ toàn hệ thống!' : '!'),
+            'success'
+          );
           render();
         });
       }
@@ -126,7 +142,10 @@ export function renderShopPage(container) {
               <h2 style="color:var(--orange-700);margin:0;">Bảng giá Gói Thành viên AI MASTER 360</h2>
               <p class="text-muted" style="margin:4px 0 0;">Dùng thử miễn phí trước — Trả phí theo năm hoặc mua 1 lần dùng vĩnh viễn khi có nhu cầu sử dụng thường xuyên.</p>
             </div>
-            <span class="badge badge-featured" style="font-size:15px;padding:6px 12px;">Hiện tại: ${escapeHtml(store.getMembershipStatus().label)}</span>
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="badge badge-featured" style="font-size:15px;padding:6px 12px;">Hiện tại: ${escapeHtml(store.getMembershipStatus().label)}</span>
+              ${admin ? `<button type="button" id="shop-admin-edit-pricing" class="btn btn-gold btn-sm">💰 Cập nhật Giá gói &amp; STK/QR (Admin)</button>` : ''}
+            </div>
           </div>
           <div class="flex flex-wrap gap-2 mb-3" style="font-size:14.5px;">
             <span class="badge badge-free">✓ Không tự động gia hạn</span>
@@ -135,6 +154,30 @@ export function renderShopPage(container) {
             <span class="badge badge-featured">✓ Hỗ trợ Zalo trực tiếp từ chủ hệ thống</span>
           </div>
           ${renderPricingCardsHtml(state.siteConfig.membershipConfig || {}, store.getMembershipStatus())}
+
+          ${payCfg.enabled && payCfg.accountNumber ? `
+            <div class="card-soft mt-3" id="shop-direct-bank-card" style="background:linear-gradient(135deg,#FFF7ED 0%,#FFFFFF 65%,#FFFBEB 100%);border:2px solid var(--orange-400);border-radius:16px;">
+              <div class="flex flex-wrap items-center gap-3">
+                <div style="text-align:center;">
+                  <img src="${escapeHtml(payCfg.qrImageUrl || './assets/images/bidv-vietqr.jpg')}" alt="Mã VietQR ${escapeHtml(payCfg.bankName || 'BIDV')}" style="width:165px;height:auto;border-radius:12px;border:1.5px solid var(--border-orange);background:#FFFFFF;box-shadow:0 4px 12px rgba(234,88,12,0.12);" />
+                </div>
+                <div style="flex:1;min-width:250px;font-size:16px;line-height:1.75;">
+                  <div class="flex items-center flex-wrap gap-2 mb-1">
+                    <span class="badge badge-featured">💳 Tài khoản Thanh toán Chính thức</span>
+                    <span class="badge badge-free">VietQR · Chuyển nhanh 24/7</span>
+                  </div>
+                  <h3 style="color:var(--orange-700);margin:4px 0 6px;">Chuyển khoản trực tiếp để kích hoạt phần mềm sau khi trải nghiệm</h3>
+                  <div>Ngân hàng: <strong>${escapeHtml(payCfg.bankName || payCfg.bankCode || 'BIDV')}</strong></div>
+                  <div class="flex items-center flex-wrap gap-2">
+                    <span>Số tài khoản: <strong style="font-size:19px;color:#C2410C;letter-spacing:0.5px;">${escapeHtml(payCfg.accountNumber)}</strong></span>
+                    <button type="button" class="btn btn-gold btn-sm" id="shop-copy-stk" style="padding:3px 10px;font-size:13.5px;">📋 Sao chép STK</button>
+                  </div>
+                  <div>Chủ tài khoản: <strong style="text-transform:uppercase;">${escapeHtml(payCfg.accountHolder || '')}</strong></div>
+                  <div class="text-muted" style="font-size:14.5px;margin-top:4px;">Bấm <strong>"Đăng ký Gói Theo Năm"</strong> hoặc <strong>"Đăng ký Gói Vĩnh viễn"</strong> ở trên để hệ thống tạo mã đơn định danh &amp; mã VietQR tự điền đúng số tiền.</div>
+                </div>
+              </div>
+            </div>
+          ` : ''}
         </section>
 
         <!-- CÂU HỎI THƯỜNG GẶP (FAQ) MINH BẠCH -->
@@ -195,12 +238,12 @@ export function renderShopPage(container) {
               </div>
               <div>
                 <div class="mb-2">
-                  <strong style="font-size:24px;color:var(--orange-700);">${formatCurrency(sp.salePrice)}</strong>
-                  ${sp.price > sp.salePrice ? `<span style="text-decoration:line-through;color:var(--text-muted);margin-left:8px;">${formatCurrency(sp.price)}</span>` : ''}
+                  <strong style="font-size:24px;color:var(--orange-700);">${Number(sp.salePrice || 0) > 0 ? formatCurrency(sp.salePrice) : 'Liên hệ / Cập nhật'}</strong>
+                  ${Number(sp.price || 0) > Number(sp.salePrice || 0) ? `<span style="text-decoration:line-through;color:var(--text-muted);margin-left:8px;">${formatCurrency(sp.price)}</span>` : ''}
                 </div>
                 <div class="flex flex-wrap gap-2">
-                  <button type="button" class="btn btn-primary btn-sm add-cart-btn" data-pid="${escapeHtml(sp.id)}" style="flex:1;">Thêm vào giỏ</button>
-                  <a href="#huong-dan?sec=support" class="btn btn-secondary btn-sm">Liên hệ</a>
+                  <button type="button" class="btn btn-primary btn-sm buy-now-btn" data-pid="${escapeHtml(sp.id)}" style="flex:1;">💳 Mua ngay (QR)</button>
+                  <button type="button" class="btn btn-secondary btn-sm add-cart-btn" data-pid="${escapeHtml(sp.id)}">+ Giỏ</button>
                 </div>
                 ${admin ? `
                   <div class="card-admin-ops">
@@ -219,6 +262,9 @@ export function renderShopPage(container) {
     bindDomainAppSection(container, { category: 'Cửa hàng', onChanged: render });
 
     if (admin) {
+      container.querySelector('#shop-admin-edit-pricing')?.addEventListener('click', () => {
+        openAdminPricingConfigModal(() => render());
+      });
       container.querySelector('#sp-add-btn')?.addEventListener('click', () => openProductEditModal(null));
       container.querySelectorAll('.sp-edit').forEach((b) => {
         b.addEventListener('click', () => {
@@ -227,14 +273,18 @@ export function renderShopPage(container) {
         });
       });
       container.querySelectorAll('.sp-del').forEach((b) => {
-        b.addEventListener('click', () => {
+        b.addEventListener('click', async () => {
           const sp = products.find((x) => x.id === b.dataset.pid);
           if (!sp || !confirm(`Xóa sản phẩm "${sp.name}"?`)) return;
           const snap = JSON.parse(JSON.stringify(sp));
           store.update((s) => { s.products = (s.products || []).filter((x) => x.id !== sp.id); });
+          try { await supabaseService.adminSaveSiteSettings(); } catch {}
           undoManager.push({
             label: `Xóa sản phẩm "${snap.name}"`,
-            restore: () => { store.update((s) => { s.products.unshift(snap); }); }
+            restore: async () => {
+              store.update((s) => { s.products.unshift(snap); });
+              try { await supabaseService.adminSaveSiteSettings(); } catch {}
+            }
           });
           showToast(`Đã xóa sản phẩm "${sp.name}". Bấm "↩ Hoàn tác" nếu muốn khôi phục!`, 'info');
           render();
@@ -242,6 +292,9 @@ export function renderShopPage(container) {
       });
     }
 
+    container.querySelector('#shop-copy-stk')?.addEventListener('click', () => {
+      copyToClipboard(payCfg.accountNumber || '3450248876', `Đã sao chép số tài khoản ${payCfg.accountNumber || '3450248876'}!`);
+    });
     container.querySelectorAll('.choose-plan-btn').forEach((b) => {
       b.addEventListener('click', () => openUpgradeModal('', b.dataset.plan));
     });
@@ -256,24 +309,23 @@ export function renderShopPage(container) {
       });
     });
 
-    container.querySelector('#open-cart-btn')?.addEventListener('click', () => {
+    function openCartCheckoutModal() {
+      const latest = store.getState();
+      const latestCart = latest.cart || [];
+      const latestPay = latest.siteConfig.paymentConfig || {};
+      const contacts = latest.siteConfig.contacts || {};
+      const latestTotal = latestCart.reduce((sum, item) => sum + Number(item.salePrice || 0) * (item.qty || 1), 0);
       const orderCode = 'AM360-' + Date.now().toString().slice(-6);
-      const bankCode = (payCfg.bankCode || '').trim().toUpperCase();
-      const accNum = (payCfg.accountNumber || '').trim();
-      const accHolder = (payCfg.accountHolder || '').trim();
-      const vietQrImgUrl = bankCode && accNum
-        ? `https://img.vietqr.io/image/${encodeURIComponent(bankCode)}-${encodeURIComponent(accNum)}-compact2.png?amount=${encodeURIComponent(total)}&addInfo=${encodeURIComponent(orderCode)}&accountName=${encodeURIComponent(accHolder)}`
-        : '';
 
       openModal({
-        title: 'Giỏ hàng & Tạo yêu cầu đặt mua (VietQR)',
+        title: 'Giỏ hàng & Thanh toán VietQR BIDV',
         size: 'xl',
-        bodyHtml: cart.length ? `
+        bodyHtml: latestCart.length ? `
           <div class="table-wrap mb-3">
             <table class="data-table">
-              <thead><tr><th>Sản phẩm</th><th>Số lượng</th><th>Đơn giá</th><th>Thành tiền</th><th>Xóa</th></tr></thead>
+              <thead><tr><th>Sản phẩm / Dịch vụ</th><th>Số lượng</th><th>Đơn giá</th><th>Thành tiền</th><th>Xóa</th></tr></thead>
               <tbody>
-                ${cart.map((it) => `
+                ${latestCart.map((it) => `
                   <tr>
                     <td><strong>${escapeHtml(it.name)}</strong></td>
                     <td>${it.qty}</td>
@@ -286,54 +338,41 @@ export function renderShopPage(container) {
             </table>
           </div>
           <div class="flex justify-between items-center mb-3" style="font-size:22px;font-weight:700;">
-            <span>Tổng cộng tạm tính:</span>
-            <span style="color:var(--orange-700);">${formatCurrency(total)}</span>
+            <span>Tổng cộng thanh toán:</span>
+            <span style="color:var(--orange-700);">${formatCurrency(latestTotal)}</span>
           </div>
 
-          <div class="notice ${payCfg.webhookActive ? 'notice-info' : 'notice-warning'}">
+          <div class="notice ${latestPay.webhookActive ? 'notice-info' : 'notice-warning'} mb-3">
             <strong>Trạng thái đối soát thanh toán:</strong>
-            ${payCfg.webhookActive
-              ? 'Chủ website đã khai báo <strong>Webhook ngân hàng tự động (Supabase Edge Function)</strong>. Sau khi bạn chuyển khoản đúng mã đơn <code>' + escapeHtml(orderCode) + '</code> và số tiền, máy chủ sẽ tự động đối soát và cập nhật đơn hàng.'
-              : 'Đang ở chế độ <strong>Chờ xác nhận &amp; đối soát thủ công</strong>. Hệ thống tuyệt đối không tự đánh dấu "đã thanh toán" từ phía trình duyệt khi chưa có xác nhận ngân hàng.'}
+            ${latestPay.webhookActive
+              ? 'Chủ website đã khai báo <strong>Webhook ngân hàng tự động</strong>. Sau khi chuyển khoản đúng mã đơn <code>' + escapeHtml(orderCode) + '</code> và số tiền, máy chủ sẽ tự động đối soát.'
+              : 'Đang ở chế độ <strong>Chờ xác nhận &amp; đối soát thủ công</strong>. Hệ thống không tự đánh dấu "đã thanh toán" khi chưa nhận đối soát thực tế từ tài khoản BIDV.'}
           </div>
 
-          ${payCfg.enabled && accNum ? `
-            <div class="card-soft mb-3 flex flex-wrap gap-3 items-center">
-              <div id="vietqr-box" style="text-align:center;">
-                ${vietQrImgUrl
-                  ? `<img src="${escapeHtml(vietQrImgUrl)}" alt="Mã VietQR chuyển khoản" style="width:175px;height:auto;border-radius:12px;border:1.5px solid var(--border-soft);background:#FFFFFF;" id="vietqr-img" />`
-                  : renderQRSvg(`${payCfg.bankName}|${accNum}|${total}|${orderCode}`, '#1F1610', '#FFFFFF', 150)}
-              </div>
-              <div style="flex:1;min-width:240px;">
-                <h4 style="margin-bottom:6px;color:var(--orange-700);">Thông tin chuyển khoản VietQR</h4>
-                <div>Ngân hàng: <strong>${escapeHtml(payCfg.bankName || bankCode)}</strong> ${bankCode ? `(${escapeHtml(bankCode)})` : ''}</div>
-                <div>Số tài khoản: <strong>${escapeHtml(accNum)}</strong></div>
-                <div>Chủ tài khoản: <strong>${escapeHtml(accHolder)}</strong></div>
-                <div>Số tiền: <strong style="color:var(--orange-700);">${formatCurrency(total)}</strong></div>
-                <div class="mt-1">Nội dung CK bắt buộc: <code style="font-size:16px;font-weight:700;padding:2px 8px;background:#FFF7ED;border:1px solid var(--orange-400);border-radius:6px;">${escapeHtml(orderCode)}</code>
-                  <button type="button" class="btn btn-ghost btn-sm" id="copy-ord-code" style="margin-left:6px;">Sao chép mã</button>
+          <div class="grid-2" style="align-items:start;">
+            <div>
+              ${renderBankQrBlockHtml({ payCfg: latestPay, amount: latestTotal, orderCode, prefix: 'cartqr' })}
+              ${contacts.zaloQrUrl ? `
+                <div style="margin-top:10px;display:flex;align-items:center;gap:12px;background:#FFFFFF;border:1.5px solid var(--border-orange);border-radius:12px;padding:10px;">
+                  <img src="${escapeHtml(contacts.zaloQrUrl)}" alt="Danh thiếp Zalo Thanh Nhất" style="width:82px;height:auto;border-radius:8px;" />
+                  <div style="font-size:14px;line-height:1.5;">
+                    <strong style="color:var(--orange-700);">Gửi biên lai qua Zalo</strong><br/>
+                    ${escapeHtml(contacts.zalo || 'Thanh Nhất')} · Mã đơn <code>${escapeHtml(orderCode)}</code>
+                  </div>
                 </div>
-              </div>
+              ` : ''}
             </div>
-          ` : `<div class="notice notice-info">Chủ website chưa cấu hình tài khoản QR ngân hàng. Bạn có thể cấu hình tại <a href="#quan-tri" onclick="document.getElementById('modal-root').innerHTML=''">Trang Quản trị → Mục 6. Sản phẩm số &amp; Đơn hàng</a>.</div>`}
 
-          <form id="order-submit-form" class="card-soft">
-            <h4>Thông tin người đặt hàng (Lưu mã đơn ${escapeHtml(orderCode)})</h4>
-            <div class="grid-2">
-              <div class="form-group"><label class="form-label">Họ và tên</label><input type="text" id="ord-name" class="form-control" required /></div>
-              <div class="form-group"><label class="form-label">Email / Số Zalo nhận sản phẩm</label><input type="text" id="ord-contact" class="form-control" required /></div>
-            </div>
-            <button type="submit" class="btn btn-primary">Gửi yêu cầu đặt hàng (${payCfg.webhookActive ? 'Chờ Webhook xác nhận' : 'Chờ đối soát thủ công'})</button>
-          </form>
-        ` : `<div class="notice notice-info">Giỏ hàng hiện đang trống. Hãy chọn sản phẩm số phù hợp để thêm vào giỏ.</div>`,
+            <form id="order-submit-form" class="card-soft">
+              <h4 style="color:var(--orange-700);margin-bottom:8px;">Thông tin người đặt mua (Mã đơn ${escapeHtml(orderCode)})</h4>
+              <div class="form-group"><label class="form-label">Họ và tên</label><input type="text" id="ord-name" class="form-control" value="${escapeHtml(latest.user?.signedIn ? latest.user.name : '')}" required /></div>
+              <div class="form-group"><label class="form-label">Email / Số Zalo nhận phần mềm</label><input type="text" id="ord-contact" class="form-control" value="${escapeHtml(latest.user?.email || '')}" placeholder="email@gmail.com hoặc SĐT Zalo" required /></div>
+              <button type="submit" class="btn btn-primary w-full">Gửi yêu cầu đặt mua (${latestPay.webhookActive ? 'Chờ Webhook xác nhận' : 'Chờ đối soát thanh toán'})</button>
+            </form>
+          </div>
+        ` : `<div class="notice notice-info">Giỏ hàng hiện đang trống. Hãy chọn gói thành viên hoặc sản phẩm số phù hợp để thêm vào giỏ.</div>`,
         onMount: (root, close) => {
-          // Graceful offline fallback if VietQR CDN is unreachable
-          const qrImg = root.querySelector('#vietqr-img');
-          qrImg?.addEventListener('error', () => {
-            const box = root.querySelector('#vietqr-box');
-            if (box) box.innerHTML = renderQRSvg(`${payCfg.bankName}|${accNum}|${total}|${orderCode}`, '#1F1610', '#FFFFFF', 150);
-          });
-          root.querySelector('#copy-ord-code')?.addEventListener('click', () => copyToClipboard(orderCode, `Đã sao chép nội dung chuyển khoản: ${orderCode}`));
+          bindBankQrBlock(root, { payCfg: latestPay, amount: latestTotal, orderCode, prefix: 'cartqr' });
           root.querySelectorAll('.rm-cart').forEach((b) => {
             b.addEventListener('click', () => { store.removeFromCart(b.dataset.id); close(); render(); });
           });
@@ -344,8 +383,8 @@ export function renderShopPage(container) {
               customerName: root.querySelector('#ord-name').value.trim(),
               contact: root.querySelector('#ord-contact').value.trim(),
               items: [...store.getState().cart],
-              total,
-              status: payCfg.webhookActive ? 'Chờ Webhook ngân hàng xác nhận' : 'Chờ đối soát thanh toán',
+              total: latestTotal,
+              status: latestPay.webhookActive ? 'Chờ Webhook ngân hàng xác nhận' : 'Chờ đối soát thanh toán',
               createdAt: new Date().toLocaleString('vi-VN')
             };
             store.update((s) => {
@@ -354,12 +393,25 @@ export function renderShopPage(container) {
             });
             adminNotifyService.notifyNewOrder(newOrder);
             close();
-            showToast(`Đã tạo đơn hàng ${orderCode}. Quản trị viên có thể đối soát trong Trang Quản trị.`, 'info', 4800);
+            showToast(`Đã tạo đơn hàng ${orderCode}. Quản trị viên sẽ đối soát tài khoản BIDV & kích hoạt nhanh!`, 'info', 5200);
             render();
           });
         }
       });
+    }
+
+    container.querySelectorAll('.buy-now-btn').forEach((b) => {
+      b.addEventListener('click', () => {
+        const sp = products.find((x) => x.id === b.dataset.pid);
+        if (!sp) return;
+        const already = (store.getState().cart || []).some((x) => x.id === sp.id);
+        if (!already) store.addToCart(sp);
+        render();
+        openCartCheckoutModal();
+      });
     });
+
+    container.querySelector('#open-cart-btn')?.addEventListener('click', openCartCheckoutModal);
   }
 
   render();

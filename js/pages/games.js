@@ -14,6 +14,7 @@ import { escapeHtml, showToast, launchFireworks, toggleFullscreen, openModal } f
 import { undoManager } from '../utils/undoManager.js';
 import { exportTextFile, generateOfflineWheelHtml, generateOfflineQuizHtml } from '../utils/export.js';
 import { renderDomainAppSection, bindDomainAppSection } from '../components/domainAppHub.js';
+import { renderDomainAudioSection, bindDomainAudioSection } from '../components/domainAudioHub.js';
 import {
   mountSpotlightNameEngine,
   mountMillionaireEngine,
@@ -101,6 +102,12 @@ export function renderGamesPage(container, params = {}) {
           subtitle: 'Các đường dẫn trò chơi tương tác (Wordwall, Quizizz, Kahoot, Web Game HTML5, Mã QR) do Admin tải lên cho giáo viên.'
         })}
 
+        ${renderDomainAudioSection({
+          category: 'Trò chơi',
+          title: '🔊 Ô Âm thanh & Nhạc nền — Trò chơi Giáo dục',
+          subtitle: 'Nhạc nền vui nhộn, âm thanh cổ vũ, đồng hồ và hiệu ứng trò chơi do Admin cập nhật cho toàn hệ thống.'
+        })}
+
         <div class="tabs-bar">
           <button type="button" class="tab-btn ${activeTab === 'featured14' ? 'active' : ''}" data-gtab="featured14">⭐ 14 Trò chơi Trọng tâm (${featured14.length})</button>
           <button type="button" class="tab-btn ${activeTab === 'random' ? 'active' : ''}" data-gtab="random">🎡 Gọi tên ngẫu nhiên (${RANDOM_GAMES.length})</button>
@@ -113,6 +120,7 @@ export function renderGamesPage(container, params = {}) {
     `;
 
     bindDomainAppSection(container, { category: 'Trò chơi', onChanged: renderMain });
+    bindDomainAudioSection(container, { category: 'Trò chơi', onChanged: renderMain });
 
     container.querySelector('#btn-open-audio-panel')?.addEventListener('click', () => {
       audioManager.playClick();

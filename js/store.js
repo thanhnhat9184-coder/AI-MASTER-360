@@ -202,14 +202,15 @@ const DEFAULT_STATE = {
       hotline: ''
     },
     paymentConfig: {
-      enabled: false,
-      bankName: '',
-      bankCode: '',
-      accountNumber: '',
-      accountHolder: '',
+      enabled: true,
+      bankName: 'Ngân hàng TMCP Đầu tư và Phát triển Việt Nam (BIDV)',
+      bankCode: 'BIDV',
+      accountNumber: '3450248876',
+      accountHolder: 'LUC THI NHAT',
+      qrImageUrl: './assets/images/bidv-vietqr.jpg',
       webhookUrl: '',
       webhookActive: false,
-      note: 'Chưa cấu hình cổng thanh toán tự động. Mọi giao dịch cần đối soát thủ công hoặc tích hợp webhook máy chủ.'
+      note: 'Quét mã VietQR BIDV (LUC THI NHAT – 3450248876) và ghi đúng mã đơn chuyển khoản để đối soát kích hoạt nhanh.'
     },
     apiConfig: {
       aiMode: 'offline', // 'offline' | 'proxy' | 'byok'
@@ -447,7 +448,18 @@ function loadState() {
         ...deepClone(DEFAULT_STATE.siteConfig),
         ...(parsed.siteConfig || {}),
         contacts: { ...DEFAULT_STATE.siteConfig.contacts, ...(parsed.siteConfig?.contacts || {}) },
-        paymentConfig: { ...DEFAULT_STATE.siteConfig.paymentConfig, ...(parsed.siteConfig?.paymentConfig || {}) },
+        paymentConfig: (() => {
+          const savedPay = parsed.siteConfig?.paymentConfig || {};
+          if (!String(savedPay.accountNumber || '').trim()) {
+            return { ...DEFAULT_STATE.siteConfig.paymentConfig, ...savedPay, enabled: true, bankName: DEFAULT_STATE.siteConfig.paymentConfig.bankName, bankCode: DEFAULT_STATE.siteConfig.paymentConfig.bankCode, accountNumber: DEFAULT_STATE.siteConfig.paymentConfig.accountNumber, accountHolder: DEFAULT_STATE.siteConfig.paymentConfig.accountHolder, qrImageUrl: savedPay.qrImageUrl || DEFAULT_STATE.siteConfig.paymentConfig.qrImageUrl };
+          }
+          return {
+            ...DEFAULT_STATE.siteConfig.paymentConfig,
+            ...savedPay,
+            qrImageUrl: savedPay.qrImageUrl || (String(savedPay.accountNumber).trim() === '3450248876' ? './assets/images/bidv-vietqr.jpg' : '')
+          };
+        })(),
+        membershipConfig: { ...deepClone(DEFAULT_STATE.siteConfig.membershipConfig), ...(parsed.siteConfig?.membershipConfig || {}) },
         apiConfig: { ...DEFAULT_STATE.siteConfig.apiConfig, ...(parsed.siteConfig?.apiConfig || {}) }
       },
       analytics: { ...deepClone(DEFAULT_STATE.analytics), ...(parsed.analytics || {}) }

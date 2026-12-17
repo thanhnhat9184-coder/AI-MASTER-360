@@ -39,6 +39,93 @@ export function hasItemGuideVideo(item = {}) {
   return Boolean(getItemVideoUrl(item) || item?.videoFileMeta?.id || item?.videoFileMeta?.publicUrl);
 }
 
+export function getItemAudioUrl(item = {}) {
+  const direct = String(item.audioUrl || item.audioFileMeta?.publicUrl || '').trim();
+  if (/^https?:\/\//i.test(direct)) return direct;
+  return '';
+}
+
+export function hasItemAudio(item = {}) {
+  return Boolean(getItemAudioUrl(item) || item?.audioFileMeta?.id || item?.audioFileMeta?.publicUrl);
+}
+
+export function openAudioModal({ title = 'Âm thanh & Nhạc nền', audioUrl = '', audioFileMeta = null, desc = '', loop = false }) {
+  const cleanUrl = String(audioUrl || audioFileMeta?.publicUrl || '').trim();
+  const isDrive = /drive\.google\.com\/file\/d\/([A-Za-z0-9_-]+)/i.exec(cleanUrl);
+  const needsIdb = !cleanUrl && Boolean(audioFileMeta?.id);
+
+  if (!cleanUrl && !needsIdb) {
+    showToast('Chưa có tệp hoặc đường dẫn âm thanh hợp lệ.', 'warning');
+    return;
+  }
+
+  let playerHtml = '';
+  if (isDrive) {
+    playerHtml = `
+      <iframe src="https://drive.google.com/file/d/${escapeHtml(isDrive[1])}/preview" title="${escapeHtml(title)}" style="width:100%;height:120px;border:2px solid var(--border-orange);border-radius:14px;background:#FFF7ED;" allow="autoplay"></iframe>
+    `;
+  } else if (needsIdb) {
+    playerHtml = `
+      <div id="portal-idb-audio-wrap" class="card-soft text-center" style="border:2px solid var(--border-orange);padding:18px;">
+        Đang tải tệp âm thanh từ bộ nhớ...
+      </div>
+    `;
+  } else {
+    playerHtml = `
+      <div class="card-soft" style="border:2px solid var(--border-orange);background:#FFF7ED;padding:16px;">
+        <audio id="portal-audio-player" controls ${loop ? 'loop' : ''} style="width:100%;">
+          <source src="${escapeHtml(cleanUrl)}" />
+        </audio>
+        <div class="flex items-center justify-between flex-wrap gap-2 mt-2" style="font-size:14px;">
+          <label class="flex items-center gap-1" style="cursor:pointer;">
+            <input type="checkbox" id="portal-audio-loop" ${loop ? 'checked' : ''} />
+            <span>🔁 Lặp lại liên tục (Nhạc nền)</span>
+          </label>
+          <span class="badge badge-featured">${iconSvg('volume2', 13)} ${escapeHtml(audioFileMeta?.name || 'Âm thanh trực tuyến')}</span>
+        </div>
+      </div>
+    `;
+  }
+
+  openModal({
+    title: `🔊 Âm thanh – ${title}`,
+    size: 'md',
+    bodyHtml: `
+      ${desc ? `<p class="text-muted mb-2">${escapeHtml(desc)}</p>` : ''}
+      ${playerHtml}
+      <div class="flex flex-wrap gap-2 justify-end mt-3">
+        ${cleanUrl ? `<a href="${escapeHtml(cleanUrl)}" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-sm">${iconSvg('external', 14)} Mở nguồn gốc</a>` : ''}
+        ${cleanUrl ? `<button type="button" class="btn btn-secondary btn-sm" id="portal-aud-copy">${iconSvg('copy', 14)} Sao chép Link</button>` : ''}
+      </div>
+    `,
+    onMount: (root) => {
+      root.querySelector('#portal-aud-copy')?.addEventListener('click', () => {
+        copyToClipboard(cleanUrl, 'Đã sao chép đường dẫn âm thanh!');
+      });
+      const audEl = root.querySelector('#portal-audio-player');
+      root.querySelector('#portal-audio-loop')?.addEventListener('change', (e) => {
+        if (audEl) audEl.loop = e.target.checked;
+      });
+      if (needsIdb && audioFileMeta) {
+        const wrap = root.querySelector('#portal-idb-audio-wrap');
+        resourceStorage.loadFileBlob(audioFileMeta).then((loaded) => {
+          if (!wrap) return;
+          if (!loaded?.objectUrl) {
+            wrap.innerHTML = `<div class="notice notice-warning" style="margin:0;">Không tìm thấy tệp âm thanh cục bộ trên thiết bị này. Admin hãy cấu hình Supabase Storage Bucket <code>learning-resources</code> hoặc dán link MP3/Google Drive để nghe trên mọi thiết bị.</div>`;
+            return;
+          }
+          wrap.innerHTML = `
+            <audio id="portal-audio-player-idb" controls ${loop ? 'loop' : ''} style="width:100%;" src="${escapeHtml(loaded.objectUrl)}"></audio>
+            <div class="text-muted mt-1" style="font-size:13.5px;">✓ Tệp âm thanh: <strong>${escapeHtml(audioFileMeta.name || 'audio')}</strong></div>
+          `;
+        }).catch((err) => {
+          if (wrap) wrap.innerHTML = `<div class="notice notice-warning" style="margin:0;">Lỗi tải âm thanh: ${escapeHtml(err?.message || 'Không xác định')}</div>`;
+        });
+      }
+    }
+  });
+}
+
 export function getVideoEmbedInfo(rawUrl = '', videoFileMeta = null) {
   // 1. Uploaded video file (Supabase public URL or local IndexedDB Blob)
   if (videoFileMeta && (videoFileMeta.publicUrl || videoFileMeta.id)) {

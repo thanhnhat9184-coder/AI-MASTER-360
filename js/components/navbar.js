@@ -12,6 +12,7 @@ import { audioManager } from '../utils/audio.js';
 import { openAudioControlPanel } from './audioPanel.js';
 import { openUpgradeModal } from './pricingModal.js';
 import { notificationFeed } from '../services/notificationFeed.js';
+import { isAppLinkAdmin } from './domainAppHub.js';
 
 export function buildGlobalSearchIndex() {
   const s = store.getState();
@@ -94,7 +95,7 @@ export function renderNavbar(currentBaseRoute) {
   const cartQty = (cart || []).reduce((sum, item) => sum + (item.qty || 1), 0);
   const favQty = (favorites || []).length;
   const memStatus = store.getMembershipStatus();
-  const isAdmin = user.signedIn && user.role === 'admin';
+  const isAdmin = isAppLinkAdmin();
   const isCtv = user.signedIn && (user.role === 'ctv' || Boolean(user.referralCode));
   const unreadNotifCount = notificationFeed.getUnreadCount();
 

@@ -41,6 +41,7 @@ function renderLiveTrialSectionHtml(siteConfig, isAdmin = false, coverMode = tru
           <div class="flex flex-wrap gap-2">
             <a href="${coverMode ? '#sec-cover-hub' : '#sec-discovery'}" class="btn btn-secondary btn-sm">${iconSvg('external', 14)} Kho Link &amp; Công cụ</a>
             <a href="#kho-hoc-lieu" class="btn btn-gold btn-sm">${iconSvg('folder', 14)} Kho Học liệu 4 Cấp</a>
+            <button type="button" id="trial-upgrade-btn" class="btn btn-gold btn-sm" style="border-color:var(--orange-600);">${iconSvg('award', 14)} Mua phần mềm (VietQR)</button>
             ${isAdmin
               ? `<button type="button" id="trial-admin-upload-app" class="btn btn-primary btn-sm">${iconSvg('upload', 14)} + Tải Link App (Admin)</button>`
               : `<a href="#tai-khoan" class="btn btn-primary btn-sm">${iconSvg('user', 14)} Đăng nhập Google</a>`}
@@ -213,6 +214,10 @@ function bindLiveTrialSection(container) {
       `;
     }
   }
+
+  container.querySelector('#trial-upgrade-btn')?.addEventListener('click', () => {
+    openUpgradeModal('Sau khi trải nghiệm dùng thử, Thầy/Cô có thể chọn Gói Theo Năm hoặc Gói Vĩnh viễn và quét mã VietQR BIDV để kích hoạt ngay.');
+  });
 
   container.querySelectorAll('[data-trtab]').forEach((b) => {
     b.addEventListener('click', () => {

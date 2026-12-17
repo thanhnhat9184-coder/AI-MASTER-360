@@ -4,6 +4,7 @@
 import { store } from '../store.js';
 import { escapeHtml, openModal } from '../utils/ui.js';
 import { iconSvg } from '../utils/icons.js';
+import { isAppLinkAdmin } from './domainAppHub.js';
 
 export function renderFooter() {
   const root = document.getElementById('app-footer');
@@ -11,11 +12,13 @@ export function renderFooter() {
   const { siteConfig } = store.getState();
   const c = siteConfig.contacts || {};
 
+  const isAdmin = isAppLinkAdmin();
   const socialItem = (label, svgName, val) => {
     if (val && val.trim()) {
       const isUrl = /^https?:\/\//i.test(val.trim());
       return `<li style="display:flex;align-items:flex-start;gap:7px;">${iconSvg(svgName, 16)} <span><strong>${label}:</strong> ${isUrl ? `<a href="${escapeHtml(val)}" target="_blank" rel="noopener noreferrer" style="word-break:break-all;">${escapeHtml(val)}</a>` : escapeHtml(val)}</span></li>`;
     }
+    if (!isAdmin) return '';
     return `<li style="display:flex;align-items:flex-start;gap:7px;">${iconSvg(svgName, 16)} <span><strong>${label}:</strong> <span style="opacity:0.8;font-style:italic;">Chưa cấu hình (<a href="#quan-tri" style="text-decoration:underline;">Cập nhật tại Quản trị</a>)</span></span></li>`;
   };
 
@@ -62,7 +65,7 @@ export function renderFooter() {
               <li><a href="#huong-dan?sec=support">${iconSvg('message', 15)} Chính sách hỗ trợ</a></li>
               <li><a href="#tai-khoan">${iconSvg('user', 15)} Cổng Người dùng</a></li>
               <li><a href="#cong-tac-vien">${iconSvg('share', 15)} Cổng Cộng tác viên (CTV)</a></li>
-              <li><a href="#quan-tri">${iconSvg('shield', 15)} Cổng Quản trị Admin (Nội bộ)</a></li>
+              ${isAppLinkAdmin() ? `<li><a href="#quan-tri">${iconSvg('shield', 15)} Cổng Quản trị Admin (Nội bộ)</a></li>` : ''}
             </ul>
           </div>
 

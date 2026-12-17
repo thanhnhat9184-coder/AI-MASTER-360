@@ -3,9 +3,11 @@
  */
 import { store } from '../store.js';
 import { escapeHtml } from '../utils/ui.js';
+import { isAppLinkAdmin } from '../components/domainAppHub.js';
 
 export function renderGuidePage(container) {
   const { siteConfig } = store.getState();
+  const isAdmin = isAppLinkAdmin();
 
   container.innerHTML = `
     <div class="container">
@@ -14,7 +16,7 @@ export function renderGuidePage(container) {
           <h1>📖 HƯỚNG DẪN SỬ DỤNG, CHÍNH SÁCH & CẤU HÌNH VẬN HÀNH</h1>
           <p>Tài liệu toàn diện giúp giáo viên, cán bộ hành chính và chủ website vận hành ${escapeHtml(siteConfig.brandName)} an toàn, miễn phí và bền vững.</p>
         </div>
-        <a href="#quan-tri" class="btn btn-gold btn-sm">⚙️ Mở Trang Quản trị</a>
+        ${isAdmin ? `<a href="#quan-tri" class="btn btn-gold btn-sm">⚙️ Mở Trang Quản trị (Admin)</a>` : ''}
       </section>
 
       <div class="grid-2" style="align-items:start;">
@@ -52,8 +54,8 @@ export function renderGuidePage(container) {
           <p>Mã nguồn website được tổ chức sạch sẽ theo chuẩn ES Modules (HTML5 + CSS3 + JavaScript thuần), có thể triển khai miễn phí ngay lên <strong>GitHub Pages</strong> hoặc <strong>Cloudflare Pages</strong>:</p>
           <ol style="padding-left:20px;line-height:1.75;">
             <li><strong>Cơ sở dữ liệu & Phân quyền máy chủ:</strong> Khi triển khai đa người dùng, kết nối Supabase (Auth + PostgreSQL RLS) hoặc Firebase Auth + Firestore (gói miễn phí) để xác thực quyền Quản trị viên trên máy chủ.</li>
-            <li><strong>Kết nối AI (Gemini / Veo / OpenAI):</strong> Tạo 1 Cloudflare Worker hoặc Serverless Function lưu <code>GEMINI_API_KEY</code> trong biến môi trường máy chủ (tuyệt đối không đặt API Key vào mã nguồn trình duyệt), sau đó dán URL proxy vào <a href="#quan-tri">Trang Quản trị</a>.</li>
-            <li><strong>Sao lưu dữ liệu:</strong> Vào <a href="#quan-tri">Trang Quản trị → Sao lưu & Khôi phục</a> để tải tệp JSON định kỳ.</li>
+            <li><strong>Kết nối AI (Gemini / Veo / OpenAI):</strong> Tạo 1 Cloudflare Worker hoặc Serverless Function lưu <code>GEMINI_API_KEY</code> trong biến môi trường máy chủ (tuyệt đối không đặt API Key vào mã nguồn trình duyệt), sau đó dán URL proxy vào ${isAdmin ? '<a href="#quan-tri">Trang Quản trị</a>' : '<strong>Trang Quản trị (dành cho Admin)</strong>'}.</li>
+            <li><strong>Sao lưu dữ liệu:</strong> ${isAdmin ? 'Vào <a href="#quan-tri">Trang Quản trị → Sao lưu & Khôi phục</a>' : 'Quản trị viên có thể sao lưu định kỳ'} để tải tệp JSON an toàn.</li>
             ${siteConfig.contacts?.facebook ? `<li><strong>Kênh Facebook hỗ trợ:</strong> <a href="${escapeHtml(siteConfig.contacts.facebook)}" target="_blank" rel="noopener noreferrer">${escapeHtml(siteConfig.contacts.facebook)}</a></li>` : ''}
             ${siteConfig.contacts?.zalo ? `<li><strong>Zalo hỗ trợ:</strong> ${escapeHtml(siteConfig.contacts.zalo)}</li>` : ''}
           </ol>

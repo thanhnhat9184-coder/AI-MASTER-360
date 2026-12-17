@@ -1495,22 +1495,62 @@ create policy "Admin delete learning-resources" on storage.objects
 
         <form id="cms-pay-cfg" class="card">
           <h3 style="color:var(--orange-700);">Cấu hình Thanh toán VietQR &amp; Webhook Tự động</h3>
-          <label class="flex items-center gap-2 mb-2" style="font-weight:700;"><input type="checkbox" id="pay-en" ${pay.enabled ? 'checked' : ''} style="width:19px;height:19px;" /> Hiển thị mã VietQR chuyển khoản trong Cửa hàng</label>
+          <label class="flex items-center gap-2 mb-2" style="font-weight:700;"><input type="checkbox" id="pay-en" ${pay.enabled !== false ? 'checked' : ''} style="width:19px;height:19px;" /> Hiển thị số tài khoản &amp; mã VietQR chuyển khoản trong Cửa hàng</label>
           <div class="grid-2">
-            <div class="form-group"><label class="form-label">Tên ngân hàng</label><input type="text" id="pay-bank" class="form-control" value="${escapeHtml(pay.bankName || '')}" placeholder="VD: MB Bank" /></div>
-            <div class="form-group"><label class="form-label">Mã VietQR (MB, VCB, TCB, BIDV, ACB...)</label><input type="text" id="pay-bcode" class="form-control" value="${escapeHtml(pay.bankCode || '')}" placeholder="MB" /></div>
+            <div class="form-group"><label class="form-label">Tên ngân hàng</label><input type="text" id="pay-bank" class="form-control" value="${escapeHtml(pay.bankName || 'Ngân hàng TMCP Đầu tư và Phát triển Việt Nam (BIDV)')}" placeholder="VD: Ngân hàng TMCP Đầu tư và Phát triển Việt Nam (BIDV)" /></div>
+            <div class="form-group"><label class="form-label">Mã VietQR (BIDV, MB, VCB, TCB, ACB...)</label><input type="text" id="pay-bcode" class="form-control" value="${escapeHtml(pay.bankCode || 'BIDV')}" placeholder="BIDV" /></div>
           </div>
           <div class="grid-2">
-            <div class="form-group"><label class="form-label">Số tài khoản</label><input type="text" id="pay-acc" class="form-control" value="${escapeHtml(pay.accountNumber || '')}" /></div>
-            <div class="form-group"><label class="form-label">Chủ tài khoản</label><input type="text" id="pay-holder" class="form-control" value="${escapeHtml(pay.accountHolder || '')}" /></div>
+            <div class="form-group"><label class="form-label">Số tài khoản</label><input type="text" id="pay-acc" class="form-control" value="${escapeHtml(pay.accountNumber || '3450248876')}" /></div>
+            <div class="form-group"><label class="form-label">Chủ tài khoản</label><input type="text" id="pay-holder" class="form-control" value="${escapeHtml(pay.accountHolder || 'LUC THI NHAT')}" /></div>
+          </div>
+          <div class="grid-2" style="align-items:center;">
+            <div class="form-group">
+              <label class="form-label">Ảnh mã QR chính thức (URL hoặc tải ảnh từ máy)</label>
+              <input type="text" id="pay-qr-url" class="form-control mb-1" value="${escapeHtml(pay.qrImageUrl || './assets/images/bidv-vietqr.jpg')}" placeholder="./assets/images/bidv-vietqr.jpg" />
+              <input type="file" id="pay-qr-file" accept="image/*" class="form-control" style="font-size:13.5px;" />
+            </div>
+            <div class="text-center">
+              <img id="pay-qr-preview" src="${escapeHtml(pay.qrImageUrl || './assets/images/bidv-vietqr.jpg')}" alt="Ảnh QR BIDV" style="width:115px;height:auto;border-radius:10px;border:1.5px solid var(--border-orange);background:#FFF;" />
+            </div>
           </div>
           <div class="form-group">
             <label class="form-label">URL Supabase Edge Function Webhook (SePay / Casso / PayOS – tùy chọn)</label>
             <input type="url" id="pay-wh" class="form-control" value="${escapeHtml(pay.webhookUrl || '')}" placeholder="https://your-project.supabase.co/functions/v1/payment-webhook" />
           </div>
           <label class="flex items-center gap-2 mb-2" style="font-size:15.5px;"><input type="checkbox" id="pay-wh-en" ${pay.webhookActive ? 'checked' : ''} style="width:18px;height:18px;" /> Đã triển khai &amp; kiểm thử Webhook tự động (<code>supabase/functions/payment-webhook/index.ts</code>)</label>
-          <button type="submit" class="btn btn-gold btn-sm">Lưu cấu hình VietQR &amp; Webhook</button>
+          <button type="submit" class="btn btn-gold btn-sm">💾 Lưu &amp; Đồng bộ VietQR toàn hệ thống</button>
         </form>
+      </div>
+
+      <div class="card mt-3">
+        <div class="flex justify-between items-center flex-wrap gap-2 mb-2">
+          <h3 style="color:var(--orange-700);margin:0;">Bảng giá Các Dịch vụ &amp; Sản phẩm số (${s.products.length})</h3>
+          <span class="badge badge-free">Chỉnh giá trực tiếp → Đồng bộ Supabase</span>
+        </div>
+        ${s.products.length ? `
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead><tr><th>Tên dịch vụ / Sản phẩm số</th><th>Danh mục</th><th>Giá gốc (VNĐ)</th><th>Giá bán (VNĐ)</th><th>Thao tác</th></tr></thead>
+              <tbody>
+                ${s.products.map((p) => `
+                  <tr>
+                    <td><strong>${escapeHtml(p.name)}</strong></td>
+                    <td>${escapeHtml(p.category || 'Học liệu số')}</td>
+                    <td><input type="number" class="form-control cms-prod-orig" data-pid="${escapeHtml(p.id)}" min="0" step="1000" value="${Number(p.price || 0)}" style="width:130px;padding:4px 8px;" /></td>
+                    <td><input type="number" class="form-control cms-prod-sale" data-pid="${escapeHtml(p.id)}" min="0" step="1000" value="${Number(p.salePrice ?? 0)}" style="width:130px;padding:4px 8px;" /></td>
+                    <td>
+                      <div class="flex gap-2">
+                        <button type="button" class="btn btn-primary btn-sm cms-prod-save" data-pid="${escapeHtml(p.id)}">💾 Lưu giá</button>
+                        <button type="button" class="btn btn-danger btn-sm cms-prod-del" data-pid="${escapeHtml(p.id)}">🗑️ Xóa</button>
+                      </div>
+                    </td>
+                  </tr>
+                `).join('')}
+              </tbody>
+            </table>
+          </div>
+        ` : '<p class="text-muted">Chưa có dịch vụ / sản phẩm số nào.</p>'}
       </div>
 
       <div class="card mt-3">
@@ -1518,7 +1558,7 @@ create policy "Admin delete learning-resources" on storage.objects
         ${s.orders.length ? `<div class="table-wrap"><table class="data-table"><thead><tr><th>Mã đơn</th><th>Khách hàng</th><th>Gói / Liên hệ</th><th>Tổng tiền</th><th>Trạng thái</th><th>Đối soát Admin</th></tr></thead><tbody>${s.orders.map((o) => `<tr><td><strong>${escapeHtml(o.id)}</strong></td><td>${escapeHtml(o.customerName)}</td><td><div>${escapeHtml(o.planType === 'lifetime' ? 'Gói Vĩnh viễn' : o.planType === 'yearly' ? 'Gói Theo Năm' : 'Sản phẩm số')}</div><small class="text-muted">${escapeHtml(o.contact)}</small></td><td><strong>${formatCurrency(o.total)}</strong></td><td><span class="badge ${o.status.includes('Đã kích hoạt') ? 'badge-free' : 'badge-featured'}">${escapeHtml(o.status)}</span></td><td>${o.status.includes('Đã kích hoạt') ? '✓ Hoàn tất' : `<button type="button" class="btn btn-primary btn-sm ord-approve" data-oid="${escapeHtml(o.id)}">Xác nhận &amp; Kích hoạt</button>`}</td></tr>`).join('')}</tbody></table></div>` : '<p class="text-muted">Chưa có đơn hàng nào.</p>'}
       </div>
     `;
-    el.querySelector('#cms-mem-cfg')?.addEventListener('submit', (e) => {
+    el.querySelector('#cms-mem-cfg')?.addEventListener('submit', async (e) => {
       e.preventDefault();
       store.update((st) => {
         st.siteConfig.membershipConfig = {
@@ -1531,7 +1571,9 @@ create policy "Admin delete learning-resources" on storage.objects
           lifetimeOriginalPrice: Math.max(0, Number(el.querySelector('#mc-lt-orig').value) || 0)
         };
       });
-      showToast('Đã cập nhật cấu hình Gói Trải nghiệm, Theo Năm & Vĩnh viễn!', 'success');
+      let synced = false;
+      try { synced = Boolean((await supabaseService.adminSaveSiteSettings())?.ok); } catch {}
+      showToast(synced ? 'Đã cập nhật giá Gói Trải nghiệm / Năm / Vĩnh viễn và đồng bộ toàn hệ thống!' : 'Đã lưu cấu hình Gói trên máy này!', 'success');
       render();
     });
     el.querySelector('#mc-reset-trial')?.addEventListener('click', () => {
@@ -1605,12 +1647,56 @@ create policy "Admin delete learning-resources" on storage.objects
         render();
       });
     });
-    el.querySelector('#cms-add-prod')?.addEventListener('submit', (e) => {
-      e.preventDefault();
-      store.update((st) => { st.products.unshift({ id: 'sp-' + Date.now(), name: el.querySelector('#sp-name').value.trim(), category: el.querySelector('#sp-cat').value.trim(), price: Number(el.querySelector('#sp-price').value) || 0, salePrice: Number(el.querySelector('#sp-sale').value) || 0, desc: el.querySelector('#sp-desc').value.trim(), preview: 'Sản phẩm từ Trang Quản trị.' }); });
-      showToast('Đã thêm sản phẩm số!', 'success'); render();
+    el.querySelector('#pay-qr-url')?.addEventListener('input', (ev) => {
+      const prev = el.querySelector('#pay-qr-preview');
+      if (prev && ev.target.value.trim()) prev.src = ev.target.value.trim();
     });
-    el.querySelector('#cms-pay-cfg')?.addEventListener('submit', (e) => {
+    el.querySelector('#pay-qr-file')?.addEventListener('change', (ev) => {
+      const f = ev.target.files?.[0];
+      if (!f) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        const dataUrl = String(reader.result || '');
+        const inp = el.querySelector('#pay-qr-url');
+        const prev = el.querySelector('#pay-qr-preview');
+        if (inp) inp.value = dataUrl;
+        if (prev) prev.src = dataUrl;
+      };
+      reader.readAsDataURL(f);
+    });
+    el.querySelectorAll('.cms-prod-save').forEach((b) => {
+      b.addEventListener('click', async () => {
+        const pid = b.dataset.pid;
+        const origVal = Math.max(0, Number(el.querySelector(`.cms-prod-orig[data-pid="${pid}"]`)?.value || 0));
+        const saleVal = Math.max(0, Number(el.querySelector(`.cms-prod-sale[data-pid="${pid}"]`)?.value || 0));
+        store.update((st) => {
+          const item = (st.products || []).find((x) => x.id === pid);
+          if (item) { item.price = origVal; item.salePrice = saleVal; }
+        });
+        let synced = false;
+        try { synced = Boolean((await supabaseService.adminSaveSiteSettings())?.ok); } catch {}
+        showToast(synced ? 'Đã cập nhật giá dịch vụ và đồng bộ toàn hệ thống!' : 'Đã cập nhật giá dịch vụ!', 'success');
+      });
+    });
+    el.querySelectorAll('.cms-prod-del').forEach((b) => {
+      b.addEventListener('click', async () => {
+        const pid = b.dataset.pid;
+        if (!confirm('Xóa sản phẩm / dịch vụ này?')) return;
+        store.update((st) => { st.products = (st.products || []).filter((x) => x.id !== pid); });
+        try { await supabaseService.adminSaveSiteSettings(); } catch {}
+        showToast('Đã xóa sản phẩm số!', 'info');
+        render();
+      });
+    });
+    el.querySelector('#cms-add-prod')?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      store.update((st) => { st.products.unshift({ id: 'sp-' + Date.now(), name: el.querySelector('#sp-name').value.trim(), category: el.querySelector('#sp-cat').value.trim(), price: Math.max(0, Number(el.querySelector('#sp-price').value) || 0), salePrice: Math.max(0, Number(el.querySelector('#sp-sale').value) || 0), desc: el.querySelector('#sp-desc').value.trim(), preview: 'Sản phẩm từ Trang Quản trị.' }); });
+      let synced = false;
+      try { synced = Boolean((await supabaseService.adminSaveSiteSettings())?.ok); } catch {}
+      showToast(synced ? 'Đã thêm sản phẩm số và đồng bộ toàn hệ thống!' : 'Đã thêm sản phẩm số!', 'success');
+      render();
+    });
+    el.querySelector('#cms-pay-cfg')?.addEventListener('submit', async (e) => {
       e.preventDefault();
       store.update((st) => {
         st.siteConfig.paymentConfig = {
@@ -1620,11 +1706,14 @@ create policy "Admin delete learning-resources" on storage.objects
           bankCode: el.querySelector('#pay-bcode').value.trim().toUpperCase(),
           accountNumber: el.querySelector('#pay-acc').value.trim(),
           accountHolder: el.querySelector('#pay-holder').value.trim(),
+          qrImageUrl: (el.querySelector('#pay-qr-url')?.value || '').trim(),
           webhookUrl: el.querySelector('#pay-wh').value.trim(),
           webhookActive: el.querySelector('#pay-wh-en').checked && Boolean(el.querySelector('#pay-wh').value.trim())
         };
       });
-      showToast('Đã lưu cấu hình VietQR & Webhook!', 'success');
+      let synced = false;
+      try { synced = Boolean((await supabaseService.adminSaveSiteSettings())?.ok); } catch {}
+      showToast(synced ? 'Đã lưu cấu hình VietQR & đồng bộ toàn hệ thống!' : 'Đã lưu cấu hình VietQR & Webhook!', 'success');
       render();
     });
   }

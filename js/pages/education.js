@@ -14,6 +14,7 @@ import { exportWordDoc, exportCSV, exportTextFile } from '../utils/export.js';
 import { aiService } from '../services/aiService.js';
 import { iconSvg } from '../utils/icons.js';
 import { renderDomainAppSection, bindDomainAppSection } from '../components/domainAppHub.js';
+import { renderDomainAudioSection, bindDomainAudioSection } from '../components/domainAudioHub.js';
 
 export function renderEducationPage(container, params = {}) {
   let activeTab = params.tab || 'assistant';
@@ -74,6 +75,14 @@ export function renderEducationPage(container, params = {}) {
           subtitle: 'Các ứng dụng giảng dạy, giáo án AI, đề thi, Canva, Google AI Studio và học liệu liên kết do Quản trị viên tuyển chọn.'
         })}
 
+        ${renderDomainAudioSection({
+          category: activeTab === 'preschool' ? 'Mầm non' : 'Giáo dục số',
+          title: activeTab === 'preschool' ? '🔊 Ô Âm thanh & Nhạc vận động — Mầm non (3–6 tuổi)' : '🔊 Ô Âm thanh bài giảng & File nghe — Giáo dục số',
+          subtitle: activeTab === 'preschool'
+            ? 'Nhạc khởi động, nhạc kể chuyện, bài hát mầm non do Admin cập nhật cho toàn hệ thống.'
+            : 'File nghe Tiếng Anh, đọc mẫu Ngữ văn/Tiếng Việt và nhạc nền bài giảng do Admin cập nhật.'
+        })}
+
         <div class="tabs-bar" role="tablist">
           ${tabs.map((t) => `
             <button type="button" class="tab-btn ${activeTab === t.id ? 'active' : ''}" data-tab="${t.id}">${t.label}</button>
@@ -85,6 +94,7 @@ export function renderEducationPage(container, params = {}) {
     `;
 
     bindDomainAppSection(container, { category: 'Giáo dục số', onChanged: render });
+    bindDomainAudioSection(container, { category: activeTab === 'preschool' ? 'Mầm non' : 'Giáo dục số', onChanged: render });
 
     container.querySelectorAll('.tab-btn').forEach((btn) => {
       btn.addEventListener('click', () => {
