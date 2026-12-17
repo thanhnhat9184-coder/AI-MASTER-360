@@ -13,7 +13,7 @@ import { renderToolCard, bindToolCardEvents } from './toolCard.js';
 import { supabaseService } from '../services/supabaseClient.js';
 import { notificationFeed } from '../services/notificationFeed.js';
 import { resourceStorage } from '../services/resourceStorage.js';
-import { getVideoEmbedInfo, openVideoModal, openAudioModal } from '../utils/portalMedia.js';
+import { getVideoEmbedInfo, extractCleanUrl, wirePasteLinkInput } from '../utils/portalMedia.js';
 import { escapeHtml, openModal, showToast } from '../utils/ui.js';
 import { iconSvg } from '../utils/icons.js';
 import { undoManager } from '../utils/undoManager.js';
@@ -102,10 +102,7 @@ export function isAppLinkAdmin() {
 }
 
 function normalizeUrlInput(raw) {
-  const v = (raw || '').trim();
-  if (!v) return '';
-  if (/^https?:\/\//i.test(v)) return v;
-  return `https://${v}`;
+  return extractCleanUrl(raw);
 }
 
 export function matchesDomainCategory(tool, category) {
@@ -195,7 +192,11 @@ export function openAdminAppLinkModal({ presetCategory = 'Giáo dục số', edi
 
         <div class="form-group">
           <label class="form-label">Đường dẫn Link App chính (URL) *</label>
-          <input type="text" id="aal-url" class="form-control" value="${escapeHtml(initUrl)}" placeholder="${escapeHtml(initHint.url)}" required />
+          <div class="flex gap-1">
+            <input type="text" id="aal-url" class="form-control" value="${escapeHtml(initUrl)}" placeholder="${escapeHtml(initHint.url)}" autocomplete="off" required />
+            <button type="button" class="btn btn-gold btn-sm" id="aal-paste-url" style="white-space:nowrap;">📋 Dán Link</button>
+          </div>
+          <small class="text-muted" style="font-size:13px;">Hỗ trợ nhấn Ctrl+V, chuột phải → Dán hoặc bấm nút <strong>📋 Dán Link</strong> (tự động lọc URL chuẩn từ Zalo/Facebook/TikTok/Drive).</small>
         </div>
 
         <div class="form-group">
@@ -212,7 +213,10 @@ export function openAdminAppLinkModal({ presetCategory = 'Giáo dục số', edi
 
           <div class="form-group" style="margin-bottom:10px;">
             <label class="form-label">Cách 1: Dán link Video hướng dẫn (YouTube, TikTok, Facebook Video/Reels, Google Drive...)</label>
-            <input type="text" id="aal-video" class="form-control" value="${escapeHtml(initVideoUrl)}" placeholder="VD: https://youtu.be/... | https://tiktok.com/@.../video/... | https://facebook.com/reel/..." />
+            <div class="flex gap-1">
+              <input type="text" id="aal-video" class="form-control" value="${escapeHtml(initVideoUrl)}" placeholder="VD: https://youtu.be/... | https://tiktok.com/@.../video/... | https://facebook.com/reel/..." autocomplete="off" />
+              <button type="button" class="btn btn-gold btn-sm" id="aal-paste-video" style="white-space:nowrap;">📋 Dán</button>
+            </div>
           </div>
 
           <div class="flex flex-wrap items-center gap-2">
@@ -248,8 +252,12 @@ export function openAdminAppLinkModal({ presetCategory = 'Giáo dục số', edi
             <span class="badge badge-free" style="font-size:12.5px;">MP3 · WAV · Google Drive Audio</span>
           </div>
           <div class="form-group" style="margin-bottom:8px;">
-            <input type="text" id="aal-audio" class="form-control" value="${escapeHtml(initAudioUrl)}" placeholder="Dán link âm thanh (.mp3 / .wav / Google Drive Audio) hoặc tải tệp bên dưới..." />
+            <div class="flex gap-1">
+              <input type="text" id="aal-audio" class="form-control" value="${escapeHtml(initAudioUrl)}" placeholder="Dán link âm thanh (.mp3 / .wav / Google Drive Audio) hoặc tải tệp bên dưới..." autocomplete="off" />
+              <button type="button" class="btn btn-gold btn-sm" id="aal-paste-audio" style="white-space:nowrap;">📋 Dán</button>
+            </div>
           </div>
+          <div id="aal-inline-aud-preview" style="display:none;margin-bottom:8px;"></div>
           <div class="flex flex-wrap items-center gap-2">
             <label class="btn btn-secondary btn-sm" style="cursor:pointer;margin:0;">
               ${iconSvg('upload', 14)} Tải tệp Âm thanh (.mp3, .wav)
@@ -316,6 +324,11 @@ export function openAdminAppLinkModal({ presetCategory = 'Giáo dục số', edi
     `,
     onMount: (root, close) => {
       root.querySelector('#aal-cancel')?.addEventListener('click', close);
+
+      // Wire 1-click Paste Link buttons & smart URL cleaner on all 3 link inputs
+      wirePasteLinkInput(root.querySelector('#aal-url'), root.querySelector('#aal-paste-url'));
+      wirePasteLinkInput(root.querySelector('#aal-video'), root.querySelector('#aal-paste-video'));
+      wirePasteLinkInput(root.querySelector('#aal-audio'), root.querySelector('#aal-paste-audio'));
 
       // Dynamically sync placeholders whenever Admin switches category
       root.querySelector('#aal-category')?.addEventListener('change', (e) => {
@@ -395,9 +408,13 @@ export function openAdminAppLinkModal({ presetCategory = 'Giáo dục số', edi
       });
 
       vidPreviewBtn?.addEventListener('click', () => {
-        const rawV = normalizeUrlInput(vidInput?.value || '');
-        const title = (root.querySelector('#aal-name')?.value || 'Video hướng dẫn').trim();
-        openVideoModal({ title, videoUrl: rawV, videoFileMeta: uploadedVideoMeta });
+        const rawV = normalizeUrlInput(vidInput?.value || '') || uploadedVideoMeta?.publicUrl || '';
+        if (rawV && /^https?:\/\//i.test(rawV)) {
+          window.open(rawV, '_blank', 'noopener,noreferrer');
+          showToast('Đã mở Video hướng dẫn ở tab mới (giữ nguyên biểu mẫu bạn đang điền).', 'info');
+        } else {
+          showToast('Video cục bộ đã sẵn sàng — hãy bấm Xuất bản để xem trong trình phát đầy đủ.', 'info');
+        }
       });
 
       // Optional Audio link / MP3-WAV file upload for App Links
@@ -444,11 +461,17 @@ export function openAdminAppLinkModal({ presetCategory = 'Giáo dục số', edi
       });
 
       audPrevBtn?.addEventListener('click', () => {
-        openAudioModal({
-          title: (root.querySelector('#aal-name')?.value || 'Âm thanh đi kèm').trim(),
-          audioUrl: normalizeUrlInput(audInput?.value || ''),
-          audioFileMeta: uploadedAudioMeta
-        });
+        const u = normalizeUrlInput(audInput?.value || '') || uploadedAudioMeta?.publicUrl || '';
+        const box = root.querySelector('#aal-inline-aud-preview');
+        if (box && u && /^https?:\/\//i.test(u)) {
+          box.style.display = 'block';
+          const drv = /drive\.google\.com\/file\/d\/([A-Za-z0-9_-]+)/i.exec(u);
+          box.innerHTML = drv
+            ? `<iframe src="https://drive.google.com/file/d/${escapeHtml(drv[1])}/preview" style="width:100%;height:96px;border:1.5px solid var(--border-orange);border-radius:10px;"></iframe>`
+            : `<audio controls autoplay style="width:100%;"><source src="${escapeHtml(u)}" /></audio>`;
+        } else {
+          showToast('Tệp âm thanh đã gắn sẵn — bấm Xuất bản để nghe toàn hệ thống.', 'info');
+        }
       });
 
       root.querySelector('#aal-avatar-file')?.addEventListener('change', async (e) => {
@@ -542,18 +565,31 @@ export function openAdminAppLinkModal({ presetCategory = 'Giáo dục số', edi
         });
 
         let cloudMsg = '';
+        let syncedOk = false;
         if (supabaseService.isConfigured()) {
           try {
-            await supabaseService.adminUpsertTool(toolObj);
-            cloudMsg = ' ☁ Đã đồng bộ trực tuyến lên Supabase!';
+            const upRes = await supabaseService.adminUpsertTool(toolObj);
+            if (upRes?.ok) {
+              syncedOk = true;
+              cloudMsg = ' ☁ Đã đồng bộ trực tuyến lên Supabase!';
+            } else {
+              cloudMsg = ' (Đã lưu cục bộ — hãy đăng nhập lại Google Admin để đồng bộ lên máy chủ)';
+            }
           } catch (err) {
-            cloudMsg = ` (Lưu cục bộ — đồng bộ Supabase báo lỗi: ${err.message})`;
+            cloudMsg = ` (Đã lưu cục bộ — đồng bộ Supabase báo lỗi: ${err.message})`;
           }
         }
-
-        notificationFeed.refreshLiveData().catch(() => {});
+        if (!syncedOk) {
+          toolObj._unsynced = true;
+          store.update((s) => {
+            const idx = (s.customTools || []).findIndex((x) => x.id === toolObj.id);
+            if (idx >= 0) s.customTools[idx] = { ...s.customTools[idx], _unsynced: true };
+          });
+        } else {
+          notificationFeed.refreshLiveData().catch(() => {});
+        }
         close();
-        showToast(`${isEdit ? 'Đã cập nhật' : 'Đã đăng'} Link App "${name}" vào mục "${category}".${cloudMsg}`, 'success', 5000);
+        showToast(`${isEdit ? 'Đã cập nhật' : 'Đã đăng'} Link App "${name}" vào mục "${category}".${cloudMsg}`, syncedOk ? 'success' : 'warning', 5200);
         if (typeof onSaved === 'function') onSaved(toolObj);
       });
     }

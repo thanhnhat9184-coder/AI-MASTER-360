@@ -8,6 +8,71 @@ import { escapeHtml, openModal, copyToClipboard, showToast } from './ui.js';
 import { iconSvg } from './icons.js';
 import { resourceStorage } from '../services/resourceStorage.js';
 
+/**
+ * Smart URL cleaner & extractor:
+ * - Accepts raw pasted text from Zalo / Facebook / TikTok / Chrome (even with Vietnamese caption before/after the URL)
+ * - Auto-extracts the first http(s)://... link or auto-prepends https:// for bare domains (e.g. canva.com/..., drive.google.com/...)
+ */
+export function extractCleanUrl(raw = '') {
+  const s = String(raw || '').trim();
+  if (!s) return '';
+  const httpMatch = s.match(/https?:\/\/[^\s<>"'`]+/i);
+  if (httpMatch) {
+    return httpMatch[0].replace(/[),.;!?]+$/, '');
+  }
+  const bareMatch = s.match(/(?:www\.)?[a-z0-9-]+(?:\.[a-z0-9-]+)+(?:\/[^\s<>"'`]*)?/i);
+  if (bareMatch && /\.[a-z]{2,}/i.test(bareMatch[0])) {
+    return `https://${bareMatch[0].replace(/[),.;!?]+$/, '')}`;
+  }
+  return s;
+}
+
+/**
+ * Wires a 1-click "📋 Dán" button to read the clipboard and fill a link input cleanly,
+ * plus enhances normal Ctrl+V pasting when the clipboard contains caption + link text.
+ */
+export function wirePasteLinkInput(inputEl, pasteBtnEl = null, onAfterPaste = null) {
+  if (!inputEl) return;
+
+  // Smart clean ONLY if pasted text contains extra caption around an http(s) URL (never blocks standard Ctrl+V)
+  inputEl.addEventListener('paste', (e) => {
+    const text = e.clipboardData?.getData('text/plain') || '';
+    if (!text) return;
+    const cleaned = extractCleanUrl(text);
+    if (cleaned && cleaned !== text.trim() && /^https?:\/\//i.test(cleaned)) {
+      e.preventDefault();
+      inputEl.value = cleaned;
+      inputEl.dispatchEvent(new Event('input', { bubbles: true }));
+      if (typeof onAfterPaste === 'function') onAfterPaste(cleaned);
+      showToast('Đã tự động lọc & dán đường dẫn chuẩn!', 'success', 2400);
+    }
+  });
+
+  if (!pasteBtnEl) return;
+  pasteBtnEl.addEventListener('click', async () => {
+    inputEl.focus();
+    try {
+      if (navigator.clipboard && typeof navigator.clipboard.readText === 'function') {
+        const clip = await navigator.clipboard.readText();
+        const cleaned = extractCleanUrl(clip);
+        if (!cleaned) {
+          showToast('Bộ nhớ tạm đang trống. Hãy sao chép link trước rồi bấm Dán (hoặc nhấn Ctrl+V).', 'warning', 3600);
+          return;
+        }
+        inputEl.value = cleaned;
+        inputEl.dispatchEvent(new Event('input', { bubbles: true }));
+        if (typeof onAfterPaste === 'function') onAfterPaste(cleaned);
+        showToast('✓ Đã dán đường dẫn thành công!', 'success', 2400);
+        return;
+      }
+    } catch {
+      // Browser blocked Clipboard readText permission — guide user cleanly
+    }
+    inputEl.select();
+    showToast('Trình duyệt chưa cấp quyền đọc clipboard tự động. Nhấn Ctrl+V (hoặc chạm giữ vào ô → chọn Dán).', 'info', 4200);
+  });
+}
+
 export function getPrimaryExternalLink(item = {}) {
   const candidates = [
     item.websiteUrl,

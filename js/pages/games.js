@@ -242,7 +242,7 @@ export function renderGamesPage(container, params = {}) {
             </div>
             <div class="grid-3">
               <div class="form-group"><label class="form-label">Đáp án đúng</label><select id="sq-ans" class="form-select"><option value="0">A</option><option value="1">B</option><option value="2">C</option><option value="3">D</option></select></div>
-              <div class="form-group"><label class="form-label">Link ảnh câu hỏi (tùy chọn)</label><input type="url" id="sq-img-url" class="form-control" placeholder="Dán link ảnh minh họa câu hỏi (https://...) hoặc bỏ trống" /></div>
+              <div class="form-group"><label class="form-label">Link ảnh câu hỏi (tùy chọn)</label><input type="text" id="sq-img-url" class="form-control" placeholder="Dán link ảnh minh họa câu hỏi (https://...) hoặc bỏ trống" /></div>
               <div class="form-group"><label class="form-label">Hoặc tải ảnh từ máy</label><input type="file" id="sq-img-file" class="form-control" accept="image/*" /></div>
             </div>
             <button type="submit" class="btn btn-primary btn-sm">💾 Thêm & Lưu bộ câu hỏi</button>

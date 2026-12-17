@@ -263,7 +263,13 @@ async function bootstrapApp() {
   // 3. Auto-pull latest real data (Apps, Resources, Announcements, Admin Orders/Profiles) for live notifications
   if (supabaseService.isConfigured()) {
     notificationFeed.refreshLiveData().then((res) => {
-      if (res?.ok) renderCurrentRoute(true);
+      if (!res?.ok) return;
+      const modalOpen = Boolean(document.getElementById('modal-root')?.innerHTML.trim());
+      const activeTag = document.activeElement?.tagName || '';
+      const userTyping = ['INPUT', 'TEXTAREA', 'SELECT'].includes(activeTag);
+      if (!modalOpen && !userTyping) {
+        renderCurrentRoute(true);
+      }
     }).catch(() => {});
   }
   adminNotifyService.notifySiteVisit(parseHash().route);

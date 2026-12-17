@@ -9,7 +9,7 @@ import { store } from '../store.js';
 import { supabaseService } from '../services/supabaseClient.js';
 import { resourceStorage } from '../services/resourceStorage.js';
 import { isAppLinkAdmin } from './domainAppHub.js';
-import { openAudioModal } from '../utils/portalMedia.js';
+import { openAudioModal, extractCleanUrl, wirePasteLinkInput } from '../utils/portalMedia.js';
 import { escapeHtml, openModal, showToast } from '../utils/ui.js';
 import { iconSvg } from '../utils/icons.js';
 import { undoManager } from '../utils/undoManager.js';
@@ -35,10 +35,7 @@ const AUDIO_CAT_HINTS = {
 };
 
 function normUrl(raw) {
-  const v = String(raw || '').trim();
-  if (!v) return '';
-  if (/^https?:\/\//i.test(v)) return v;
-  return `https://${v}`;
+  return extractCleanUrl(raw);
 }
 
 async function syncAudioLibraryToCloud() {
@@ -98,8 +95,12 @@ export function openAdminAudioModal({ presetCategory = 'Trò chơi', editingAudi
           <strong style="color:var(--orange-700);display:block;margin-bottom:8px;">${iconSvg('volume2', 16)} Nguồn tệp Âm thanh (Chọn 1 trong 2 cách)</strong>
           <div class="form-group" style="margin-bottom:10px;">
             <label class="form-label">Cách 1: Dán đường dẫn âm thanh trực tuyến (Link .mp3 / .wav / Google Drive Audio)</label>
-            <input type="text" id="aa-url" class="form-control" value="${escapeHtml(editingAudio?.audioUrl || '')}" placeholder="VD: https://drive.google.com/file/d/.../view hoặc https://.../nhac-nen.mp3" />
+            <div class="flex gap-1">
+              <input type="text" id="aa-url" class="form-control" value="${escapeHtml(editingAudio?.audioUrl || '')}" placeholder="VD: https://drive.google.com/file/d/.../view hoặc https://.../nhac-nen.mp3" autocomplete="off" />
+              <button type="button" class="btn btn-gold btn-sm" id="aa-paste-url" style="white-space:nowrap;">📋 Dán Link</button>
+            </div>
           </div>
+          <div id="aa-inline-preview" style="display:none;margin-bottom:10px;"></div>
 
           <div class="flex flex-wrap items-center gap-2">
             <label class="btn btn-gold btn-sm" style="cursor:pointer;margin:0;">
@@ -164,6 +165,7 @@ export function openAdminAudioModal({ presetCategory = 'Trò chơi', editingAudi
         if (clearBtn) clearBtn.style.display = uploadedAudioMeta ? '' : 'none';
       };
       urlInput?.addEventListener('input', refreshBtns);
+      wirePasteLinkInput(urlInput, root.querySelector('#aa-paste-url'), refreshBtns);
 
       root.querySelector('#aa-file')?.addEventListener('change', async (e) => {
         const file = e.target.files?.[0];
@@ -204,13 +206,17 @@ export function openAdminAudioModal({ presetCategory = 'Trò chơi', editingAudi
       });
 
       testBtn?.addEventListener('click', () => {
-        const u = normUrl(urlInput?.value);
-        openAudioModal({
-          title: root.querySelector('#aa-title')?.value.trim() || 'Nghe thử âm thanh',
-          audioUrl: u,
-          audioFileMeta: uploadedAudioMeta,
-          loop: Boolean(root.querySelector('#aa-loop')?.checked)
-        });
+        const u = normUrl(urlInput?.value) || uploadedAudioMeta?.publicUrl || '';
+        const box = root.querySelector('#aa-inline-preview');
+        if (box && u && /^https?:\/\//i.test(u)) {
+          box.style.display = 'block';
+          const drv = /drive\.google\.com\/file\/d\/([A-Za-z0-9_-]+)/i.exec(u);
+          box.innerHTML = drv
+            ? `<iframe src="https://drive.google.com/file/d/${escapeHtml(drv[1])}/preview" style="width:100%;height:96px;border:1.5px solid var(--border-orange);border-radius:10px;"></iframe>`
+            : `<audio controls autoplay ${root.querySelector('#aa-loop')?.checked ? 'loop' : ''} style="width:100%;"><source src="${escapeHtml(u)}" /></audio>`;
+        } else {
+          showToast('Tệp âm thanh đã sẵn sàng — bấm Xuất bản để nghe trên toàn hệ thống!', 'info');
+        }
       });
 
       root.querySelector('#admin-audio-form')?.addEventListener('submit', async (e) => {

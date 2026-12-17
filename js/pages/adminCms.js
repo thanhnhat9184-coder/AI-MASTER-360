@@ -13,7 +13,7 @@ import { iconSvg } from '../utils/icons.js';
 import { supabaseService } from '../services/supabaseClient.js';
 import { aiService, GEMINI_MODELS } from '../services/aiService.js';
 import { adminNotifyService } from '../services/notifyService.js';
-import { buildQrVisualHtml, getVideoEmbedInfo, openVideoModal } from '../utils/portalMedia.js';
+import { buildQrVisualHtml, getVideoEmbedInfo, openVideoModal, extractCleanUrl, wirePasteLinkInput } from '../utils/portalMedia.js';
 import { DEFAULT_RESOURCE_TAXONOMY } from '../data/resourceTaxonomy.js';
 import { resourceStorage } from '../services/resourceStorage.js';
 import { openResourceUploadModal, openResourcePreviewModal, openMoveResourceModal } from '../components/resourceModals.js';
@@ -449,10 +449,34 @@ export function renderAdminCmsPage(container) {
         </div>
 
         <div class="grid-2">
-          <div class="form-group"><label class="form-label">Đường dẫn Website / Web App chính (Link ngoài)</label><input type="text" id="tf-web" class="form-control" value="${escapeHtml(editing?.websiteUrl || '')}" placeholder="https://... (Canva, Quizizz, Web App, Vercel, Form...)" /></div>
-          <div class="form-group"><label class="form-label">Đường dẫn Google AI Studio / Gem / ChatGPT</label><input type="text" id="tf-aistudio" class="form-control" value="${escapeHtml(editing?.aiStudioUrl || '')}" placeholder="https://aistudio.google.com/..." /></div>
-          <div class="form-group"><label class="form-label">Đường dẫn Google Drive / Kho tài liệu</label><input type="text" id="tf-drive" class="form-control" value="${escapeHtml(editing?.driveUrl || '')}" placeholder="https://drive.google.com/..." /></div>
-          <div class="form-group"><label class="form-label">Link Video hướng dẫn (YouTube · TikTok · Facebook · Drive)</label><input type="text" id="tf-yt" class="form-control" value="${escapeHtml(editing?.youtubeUrl || editing?.videoUrl || '')}" placeholder="https://youtu.be/... | tiktok.com/@.../video/... | facebook.com/reel/..." /></div>
+          <div class="form-group">
+            <label class="form-label">Đường dẫn Website / Web App chính (Link ngoài)</label>
+            <div class="flex gap-1">
+              <input type="text" id="tf-web" class="form-control" value="${escapeHtml(editing?.websiteUrl || '')}" placeholder="https://... (Canva, Quizizz, Web App, Vercel, Form...)" autocomplete="off" />
+              <button type="button" class="btn btn-gold btn-sm" id="tf-paste-web" style="white-space:nowrap;">📋 Dán</button>
+            </div>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Đường dẫn Google AI Studio / Gem / ChatGPT</label>
+            <div class="flex gap-1">
+              <input type="text" id="tf-aistudio" class="form-control" value="${escapeHtml(editing?.aiStudioUrl || '')}" placeholder="https://aistudio.google.com/..." autocomplete="off" />
+              <button type="button" class="btn btn-gold btn-sm" id="tf-paste-ai" style="white-space:nowrap;">📋 Dán</button>
+            </div>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Đường dẫn Google Drive / Kho tài liệu</label>
+            <div class="flex gap-1">
+              <input type="text" id="tf-drive" class="form-control" value="${escapeHtml(editing?.driveUrl || '')}" placeholder="https://drive.google.com/..." autocomplete="off" />
+              <button type="button" class="btn btn-gold btn-sm" id="tf-paste-drive" style="white-space:nowrap;">📋 Dán</button>
+            </div>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Link Video hướng dẫn (YouTube · TikTok · Facebook · Drive)</label>
+            <div class="flex gap-1">
+              <input type="text" id="tf-yt" class="form-control" value="${escapeHtml(editing?.youtubeUrl || editing?.videoUrl || '')}" placeholder="https://youtu.be/... | tiktok.com/@.../video/... | facebook.com/reel/..." autocomplete="off" />
+              <button type="button" class="btn btn-gold btn-sm" id="tf-paste-yt" style="white-space:nowrap;">📋 Dán</button>
+            </div>
+          </div>
         </div>
 
         <!-- TẢI TỆP VIDEO HƯỚNG DẪN TRỰC TIẾP (MP4 / WEBM) HOẶC XEM THỬ LINK VIDEO -->
@@ -688,12 +712,12 @@ export function renderAdminCmsPage(container) {
       showToast('Đã chuyển sang Mã QR tự động tạo từ đường dẫn.', 'info');
     });
 
-    const normUrl = (raw) => {
-      const v = String(raw || '').trim();
-      if (!v) return '';
-      if (!/^https?:\/\//i.test(v) && /^[a-z0-9.-]+\.[a-z]{2,}/i.test(v)) return `https://${v}`;
-      return v;
-    };
+    const normUrl = (raw) => extractCleanUrl(raw);
+
+    wirePasteLinkInput(el.querySelector('#tf-web'), el.querySelector('#tf-paste-web'), refreshQrPreview);
+    wirePasteLinkInput(el.querySelector('#tf-aistudio'), el.querySelector('#tf-paste-ai'), refreshQrPreview);
+    wirePasteLinkInput(el.querySelector('#tf-drive'), el.querySelector('#tf-paste-drive'), refreshQrPreview);
+    wirePasteLinkInput(el.querySelector('#tf-yt'), el.querySelector('#tf-paste-yt'), refreshQrPreview);
 
     // Live Video platform detection + direct video file upload in Tab 1
     const tfYtInput = el.querySelector('#tf-yt');
@@ -798,17 +822,25 @@ export function renderAdminCmsPage(container) {
       });
       editingToolId = null;
 
+      let syncedOk = false;
       try {
         const synced = await supabaseService.adminUpsertTool(payload, payload.order);
         if (synced?.ok) {
+          syncedOk = true;
           showToast(`Đã xuất bản "${payload.name}" và đồng bộ trực tuyến lên Supabase! Mọi người truy cập sẽ thấy ngay.`, 'success', 4200);
         } else {
           showToast(payload.status === 'published'
-            ? `Đã xuất bản "${payload.name}" vào chuyên mục "${payload.category}" trên Trang chủ!`
-            : `Đã lưu bản nháp "${payload.name}"!`, 'success');
+            ? `Đã xuất bản "${payload.name}" cục bộ (hãy đăng nhập Google Admin để đồng bộ lên Supabase)!`
+            : `Đã lưu bản nháp "${payload.name}"!`, 'info', 4500);
         }
       } catch (err) {
         showToast(`Đã lưu trên máy (chưa đẩy được lên Supabase: ${err.message}).`, 'warning', 4500);
+      }
+      if (!syncedOk) {
+        store.update((s) => {
+          const t = (s.customTools || []).find((x) => x.id === payload.id);
+          if (t) t._unsynced = true;
+        });
       }
       render();
     });
@@ -1416,7 +1448,7 @@ create policy "Admin delete learning-resources" on storage.objects
           <h3 style="color:var(--orange-700);">Quản lý Khóa học (${s.courses.length})</h3>
           <div class="form-group"><label class="form-label">Tên khóa học</label><input type="text" id="cc-title" class="form-control" required /></div>
           <div class="form-group"><label class="form-label">Chuyên mục</label><input type="text" id="cc-cat" class="form-control" value="Ứng dụng AI" required /></div>
-          <div class="form-group"><label class="form-label">Link Video YouTube</label><input type="url" id="cc-vid" class="form-control" placeholder="https://youtube.com/..." /></div>
+          <div class="form-group"><label class="form-label">Link Video YouTube</label><input type="text" id="cc-vid" class="form-control" placeholder="https://youtube.com/..." /></div>
           <div class="form-group"><label class="form-label">Bài học (mỗi bài 1 dòng)</label><textarea id="cc-lessons" class="form-textarea" style="min-height:80px;" required>Bài 1: Giới thiệu\nBài 2: Thực hành</textarea></div>
           <button type="submit" class="btn btn-primary btn-sm w-full">Xuất bản Khóa học</button>
         </form>
@@ -1516,7 +1548,7 @@ create policy "Admin delete learning-resources" on storage.objects
           </div>
           <div class="form-group">
             <label class="form-label">URL Supabase Edge Function Webhook (SePay / Casso / PayOS – tùy chọn)</label>
-            <input type="url" id="pay-wh" class="form-control" value="${escapeHtml(pay.webhookUrl || '')}" placeholder="https://your-project.supabase.co/functions/v1/payment-webhook" />
+            <input type="text" id="pay-wh" class="form-control" value="${escapeHtml(pay.webhookUrl || '')}" placeholder="https://your-project.supabase.co/functions/v1/payment-webhook" />
           </div>
           <label class="flex items-center gap-2 mb-2" style="font-size:15.5px;"><input type="checkbox" id="pay-wh-en" ${pay.webhookActive ? 'checked' : ''} style="width:18px;height:18px;" /> Đã triển khai &amp; kiểm thử Webhook tự động (<code>supabase/functions/payment-webhook/index.ts</code>)</label>
           <button type="submit" class="btn btn-gold btn-sm">💾 Lưu &amp; Đồng bộ VietQR toàn hệ thống</button>
@@ -2124,7 +2156,7 @@ create policy "Admin delete learning-resources" on storage.objects
           </div>
           <div class="form-group">
             <label class="form-label">URL Cloudflare Worker Proxy</label>
-            <input type="url" id="cms-ai-proxy" class="form-control" value="${escapeHtml(s.siteConfig.apiConfig?.endpointProxyUrl || '')}" placeholder="https://ai-master-360-proxy.yourname.workers.dev" />
+            <input type="text" id="cms-ai-proxy" class="form-control" value="${escapeHtml(s.siteConfig.apiConfig?.endpointProxyUrl || '')}" placeholder="https://ai-master-360-proxy.yourname.workers.dev" />
           </div>
         </div>
         <div class="flex flex-wrap gap-2 mb-2">
@@ -2151,7 +2183,7 @@ create policy "Admin delete learning-resources" on storage.objects
         </div>
 
         <div class="grid-2 mb-2">
-          <div class="form-group"><label class="form-label">Supabase Project URL</label><input type="url" id="db-url" class="form-control" value="${escapeHtml(cloud.supabaseUrl || '')}" placeholder="https://your-project-id.supabase.co" /></div>
+          <div class="form-group"><label class="form-label">Supabase Project URL</label><input type="text" id="db-url" class="form-control" value="${escapeHtml(cloud.supabaseUrl || '')}" placeholder="https://your-project-id.supabase.co" /></div>
           <div class="form-group"><label class="form-label">Supabase Publishable / Anon Public Key (Khóa công khai có RLS)</label><input type="text" id="db-key" class="form-control" value="${escapeHtml(cloud.supabaseAnonKey || '')}" placeholder="sb_publishable_... hoặc eyJhbGciOiJIUzI1NiIs..." /></div>
         </div>
 
@@ -2341,7 +2373,7 @@ create policy "Admin delete learning-resources" on storage.objects
 
           <div class="form-group">
             <label class="form-label">URL Cloudflare Worker Đẩy tin về Điện thoại Telegram (Tùy chọn – Giấu 100% Bot Token trên máy chủ)</label>
-            <input type="url" id="nf-worker" class="form-control" value="${escapeHtml(cfg.workerNotifyUrl)}" placeholder="https://ai-master-360-proxy.yourname.workers.dev" />
+            <input type="text" id="nf-worker" class="form-control" value="${escapeHtml(cfg.workerNotifyUrl)}" placeholder="https://ai-master-360-proxy.yourname.workers.dev" />
             <small class="text-muted">Trong Cloudflare Worker (<code>cloudflare-worker/ai-proxy-worker.js</code>) hoặc Supabase Edge Function (<code>payment-webhook/index.ts</code>), chỉ cần cài 2 biến bí mật <code>TELEGRAM_BOT_TOKEN</code> và <code>TELEGRAM_CHAT_ID</code> để nhận tin nhắn Telegram miễn phí ngay trên điện thoại.</small>
           </div>
 

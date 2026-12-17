@@ -5,7 +5,7 @@ import { store } from '../store.js';
 import { escapeHtml, openModal, showToast } from '../utils/ui.js';
 import { isAppLinkAdmin, renderDomainAppSection, bindDomainAppSection } from '../components/domainAppHub.js';
 import { renderDomainAudioSection, bindDomainAudioSection } from '../components/domainAudioHub.js';
-import { openVideoModal } from '../utils/portalMedia.js';
+import { openVideoModal, extractCleanUrl, wirePasteLinkInput } from '../utils/portalMedia.js';
 import { undoManager } from '../utils/undoManager.js';
 
 export function renderCoursesPage(container) {
@@ -49,7 +49,10 @@ export function renderCoursesPage(container) {
           </div>
           <div class="form-group">
             <label class="form-label">Link Video hướng dẫn (YouTube · TikTok · Facebook · Google Drive)</label>
-            <input type="text" id="ce-video" class="form-control" value="${escapeHtml(existing?.videoUrl || '')}" placeholder="https://youtu.be/... | tiktok.com/@.../video/... | facebook.com/reel/..." />
+            <div class="flex gap-1">
+              <input type="text" id="ce-video" class="form-control" value="${escapeHtml(existing?.videoUrl || '')}" placeholder="https://youtu.be/... | tiktok.com/@.../video/... | facebook.com/reel/..." autocomplete="off" />
+              <button type="button" class="btn btn-gold btn-sm" id="ce-paste-video" style="white-space:nowrap;">📋 Dán</button>
+            </div>
           </div>
           <div class="form-group">
             <label class="form-label">Danh sách bài học (mỗi bài 1 dòng)</label>
@@ -63,11 +66,11 @@ export function renderCoursesPage(container) {
       `,
       onMount: (root, close) => {
         root.querySelector('#ce-cancel')?.addEventListener('click', close);
+        wirePasteLinkInput(root.querySelector('#ce-video'), root.querySelector('#ce-paste-video'));
         root.querySelector('#course-edit-form')?.addEventListener('submit', (e) => {
           e.preventDefault();
           const lessons = root.querySelector('#ce-lessons').value.split('\n').map((l) => l.trim()).filter(Boolean);
-          let vidUrl = (root.querySelector('#ce-video').value || '').trim();
-          if (vidUrl && !/^https?:\/\//i.test(vidUrl)) vidUrl = `https://${vidUrl}`;
+          const vidUrl = extractCleanUrl(root.querySelector('#ce-video').value || '');
           const item = {
             id: existing?.id || ('course-' + Date.now()),
             title: root.querySelector('#ce-title').value.trim(),

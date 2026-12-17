@@ -20,7 +20,7 @@ import { resourceStorage } from '../services/resourceStorage.js';
 import { supabaseService } from '../services/supabaseClient.js';
 import { escapeHtml, openModal, showToast, copyToClipboard, toggleFullscreen, formatCurrency } from '../utils/ui.js';
 import { iconSvg } from '../utils/icons.js';
-import { getVideoEmbedInfo, openQrModal } from '../utils/portalMedia.js';
+import { getVideoEmbedInfo, openQrModal, extractCleanUrl, wirePasteLinkInput } from '../utils/portalMedia.js';
 
 export function isResourceAdmin() {
   const s = store.getState();
@@ -525,8 +525,9 @@ export function openResourceUploadModal({ editingResource = null, presetLevel = 
             <div class="form-group" style="margin-bottom:8px;">
               <label class="form-label">Đường dẫn URL (https://...)</label>
               <div class="flex gap-1">
-                <input type="text" id="ru-link-url" class="form-control" placeholder="https://drive.google.com/..." />
-                <button type="button" class="btn btn-gold btn-sm" id="ru-add-link-btn">+ Thêm</button>
+                <input type="text" id="ru-link-url" class="form-control" placeholder="https://drive.google.com/..." autocomplete="off" />
+                <button type="button" class="btn btn-secondary btn-sm" id="ru-paste-link-btn" style="white-space:nowrap;">📋 Dán</button>
+                <button type="button" class="btn btn-gold btn-sm" id="ru-add-link-btn" style="white-space:nowrap;">+ Thêm</button>
               </div>
             </div>
           </div>
@@ -860,11 +861,8 @@ export function openResourceUploadModal({ editingResource = null, presetLevel = 
       const addPendingLinkIfTyped = () => {
         const urlIn = root.querySelector('#ru-link-url');
         const lblIn = root.querySelector('#ru-link-label');
-        let rawUrl = (urlIn?.value || '').trim();
+        const rawUrl = extractCleanUrl(urlIn?.value || '');
         if (!rawUrl) return { ok: true, added: false };
-        if (!/^https?:\/\//i.test(rawUrl) && /^[a-z0-9.-]+\.[a-z]{2,}/i.test(rawUrl)) {
-          rawUrl = `https://${rawUrl}`;
-        }
         if (!/^https?:\/\/[^\s/$.?#].[^\s]*$/i.test(rawUrl)) {
           return { ok: false, error: 'Đường dẫn ngoài chưa đúng định dạng (ví dụ: https://drive.google.com/...).' };
         }
@@ -879,10 +877,19 @@ export function openResourceUploadModal({ editingResource = null, presetLevel = 
         return { ok: true, added: true };
       };
 
+      wirePasteLinkInput(root.querySelector('#ru-link-url'), root.querySelector('#ru-paste-link-btn'));
+      root.querySelector('#ru-link-url')?.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          const resAdd = addPendingLinkIfTyped();
+          if (!resAdd.ok) showToast(resAdd.error, 'error');
+        }
+      });
+
       root.querySelector('#ru-add-link-btn')?.addEventListener('click', () => {
         const resAdd = addPendingLinkIfTyped();
         if (!resAdd.ok) showToast(resAdd.error, 'error');
-        else if (!resAdd.added) showToast('Vui lòng nhập đường dẫn URL trước khi bấm Thêm.', 'warning');
+        else if (!resAdd.added) showToast('Vui lòng dán đường dẫn URL trước khi bấm + Thêm.', 'warning');
       });
 
       renderFileList();

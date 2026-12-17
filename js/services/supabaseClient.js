@@ -64,7 +64,33 @@ class SupabaseService {
     return h;
   }
 
-  async _fetchJson(path, options = {}) {
+  async refreshSession() {
+    const session = this.getSession();
+    if (!session?.refresh_token) return null;
+    const { url, anonKey } = this.getConfig();
+    if (!url || !anonKey) return null;
+    try {
+      const res = await fetch(`${url}/auth/v1/token?grant_type=refresh_token`, {
+        method: 'POST',
+        headers: { apikey: anonKey, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ refresh_token: session.refresh_token })
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok || !data?.access_token) return null;
+      const nextSession = {
+        ...session,
+        access_token: data.access_token,
+        refresh_token: data.refresh_token || session.refresh_token,
+        expires_at: data.expires_at || (Math.floor(Date.now() / 1000) + Number(data.expires_in || 3600))
+      };
+      this.saveSession(nextSession);
+      return nextSession;
+    } catch {
+      return null;
+    }
+  }
+
+  async _fetchJson(path, options = {}, _retried = false) {
     const { url } = this.getConfig();
     if (!url) throw new Error('Chưa cấu hình Supabase Project URL.');
     const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
@@ -90,6 +116,13 @@ class SupabaseService {
     try { data = text ? JSON.parse(text) : null; } catch { data = text; }
     if (!res.ok) {
       const msg = data?.msg || data?.error_description || data?.message || `Lỗi máy chủ (${res.status})`;
+      const isJwtExpired = res.status === 401 || /jwt expired|invalid jwt|token.*expired/i.test(String(msg));
+      if (isJwtExpired && options.withAuth !== false && !_retried && this.getSession()?.refresh_token) {
+        const refreshed = await this.refreshSession();
+        if (refreshed?.access_token) {
+          return this._fetchJson(path, options, true);
+        }
+      }
       throw new Error(msg);
     }
     return data;
@@ -316,14 +349,22 @@ class SupabaseService {
     if (!this.isConfigured()) return { ok: false, changed: false };
     try {
       const [tools, resources, settingsRows] = await Promise.all([
-        this._fetchJson('/rest/v1/tools?select=*&order=sort_order.asc', { method: 'GET', timeoutMs: 35000 }).catch(() => null),
-        this._fetchJson('/rest/v1/resources?select=*&order=updated_at.desc', { method: 'GET', timeoutMs: 35000 }).catch(() => null),
-        this._fetchJson('/rest/v1/site_settings?id=eq.main&select=*', { method: 'GET', timeoutMs: 35000 }).catch(() => null)
+        this._fetchJson('/rest/v1/tools?select=*&order=sort_order.asc', { method: 'GET', withAuth: false, timeoutMs: 35000 }).catch(() => null),
+        this._fetchJson('/rest/v1/resources?select=*&order=updated_at.desc', { method: 'GET', withAuth: false, timeoutMs: 35000 }).catch(() => null),
+        this._fetchJson('/rest/v1/site_settings?id=eq.main&select=*', { method: 'GET', withAuth: false, timeoutMs: 35000 }).catch(() => null)
       ]);
       let changed = false;
       store.update((s) => {
         if (Array.isArray(tools) && tools.length) {
-          s.customTools = tools.map((t) => this._mapToolFromCloud(t));
+          const localById = new Map((s.customTools || []).map((t) => [t.id, t]));
+          const cloudMapped = tools.map((t) => {
+            const mapped = this._mapToolFromCloud(t);
+            const prev = localById.get(mapped.id);
+            return prev ? { ...mapped, audioUrl: mapped.audioUrl || prev.audioUrl || '', audioFileMeta: prev.audioFileMeta || null, videoFileMeta: prev.videoFileMeta || null } : mapped;
+          });
+          const cloudIds = new Set(cloudMapped.map((t) => t.id));
+          const unsyncedLocal = (s.customTools || []).filter((t) => t && t._unsynced && !cloudIds.has(t.id));
+          s.customTools = [...unsyncedLocal, ...cloudMapped];
           changed = true;
         }
         if (Array.isArray(resources) && resources.length) {
@@ -384,8 +425,8 @@ class SupabaseService {
       ai_studio_url: t.aiStudioUrl || '', drive_url: t.driveUrl || '', youtube_url: t.youtubeUrl || '',
       qr_image_url: t.qrImageUrl || '', html_content: t.htmlContent || '',
       resource_file_name: t.resourceFileName || '', prompt_text: t.promptText || '',
-      price: Number(t.price || 0), access_type: t.accessType || 'free',
-      status: t.status || 'published', sort_order: Number(t.order || idx)
+      price: Number(t.price || 0), access_type: t.accessType === 'paid' ? 'paid' : 'free',
+      status: t.status === 'published' ? 'published' : 'draft', sort_order: Number(t.order || idx)
     };
     try {
       await this._fetchJson('/rest/v1/tools', {
