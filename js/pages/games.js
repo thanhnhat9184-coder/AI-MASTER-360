@@ -570,7 +570,17 @@ export function renderGamesPage(container, params = {}) {
         ctx.fillText(name.slice(0, 18), r - 16, 6); ctx.restore();
       });
       ctx.beginPath(); ctx.arc(cx, cy, 26, 0, Math.PI * 2); ctx.fillStyle = '#FFFFFF'; ctx.fill(); ctx.strokeStyle = '#EA580C'; ctx.lineWidth = 4; ctx.stroke();
-      ctx.beginPath(); ctx.moveTo(cx + r + 14, cy); ctx.lineTo(cx + r - 18, cy - 14); ctx.lineTo(cx + r - 18, cy + 14); ctx.closePath(); ctx.fillStyle = '#7C2D12'; ctx.fill();
+      // Kim chỉ mũi tên hướng VÀO TRONG vòng quay (◀) tại vị trí 3 giờ, đúng lát trúng thưởng
+      ctx.beginPath();
+      ctx.moveTo(cx + r - 18, cy);
+      ctx.lineTo(cx + r + 18, cy - 15);
+      ctx.lineTo(cx + r + 18, cy + 15);
+      ctx.closePath();
+      ctx.fillStyle = '#7C2D12';
+      ctx.fill();
+      ctx.strokeStyle = '#FEF3C7';
+      ctx.lineWidth = 2.5;
+      ctx.stroke();
     }
     drawWheel();
 

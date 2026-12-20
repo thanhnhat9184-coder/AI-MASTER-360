@@ -131,12 +131,15 @@ export function generateOfflineWheelHtml(title, names) {
       ctx.restore();
     });
     ctx.beginPath();
-    ctx.moveTo(cx + r + 14, cy);
-    ctx.lineTo(cx + r - 18, cy - 14);
-    ctx.lineTo(cx + r - 18, cy + 14);
+    ctx.moveTo(cx + r - 18, cy);
+    ctx.lineTo(cx + r + 18, cy - 15);
+    ctx.lineTo(cx + r + 18, cy + 15);
     ctx.closePath();
     ctx.fillStyle = '#7C2D12';
     ctx.fill();
+    ctx.strokeStyle = '#FEF3C7';
+    ctx.lineWidth = 2.5;
+    ctx.stroke();
   }
   function spin() {
     if (spinning) return;
