@@ -17,6 +17,7 @@ import { getVideoEmbedInfo, extractCleanUrl, wirePasteLinkInput } from '../utils
 import { escapeHtml, openModal, showToast } from '../utils/ui.js';
 import { iconSvg } from '../utils/icons.js';
 import { undoManager } from '../utils/undoManager.js';
+import { CATEGORY_HASHTAGS } from '../data/catalog.js';
 
 export const APP_DOMAIN_CATEGORIES = [
   'Giáo dục số',
@@ -204,6 +205,12 @@ export function openAdminAppLinkModal({ presetCategory = 'Giáo dục số', edi
           <textarea id="aal-desc" class="form-textarea" style="min-height:74px;" placeholder="${escapeHtml(initHint.desc)}">${escapeHtml(editingTool?.desc || '')}</textarea>
         </div>
 
+        <div class="form-group">
+          <label class="form-label">Thẻ #Hashtag lọc nhanh (chọn nhanh hoặc tự gõ, cách nhau bởi dấu phẩy)</label>
+          <input type="text" id="aal-tags" class="form-control" value="${escapeHtml((Array.isArray(editingTool?.tags) ? editingTool.tags : []).join(', '))}" placeholder="VD: #Giáo án 5512/2345, #Năng lực số, #Hiệu trưởng..." />
+          <div id="aal-tag-suggestions" class="flex flex-wrap gap-1 mt-1"></div>
+        </div>
+
         <!-- KHUNG VIDEO HƯỚNG DẪN SỬ DỤNG (TẢI FILE VIDEO HOẶC DÁN LINK YOUTUBE / TIKTOK / FACEBOOK) -->
         <div class="card-soft mb-3" style="border:2px dashed var(--orange-500);border-radius:14px;background:#FFF7ED;padding:14px;">
           <div class="flex justify-between items-center flex-wrap gap-1 mb-2">
@@ -330,6 +337,22 @@ export function openAdminAppLinkModal({ presetCategory = 'Giáo dục số', edi
       wirePasteLinkInput(root.querySelector('#aal-video'), root.querySelector('#aal-paste-video'));
       wirePasteLinkInput(root.querySelector('#aal-audio'), root.querySelector('#aal-paste-audio'));
 
+      const renderTagChips = (catVal) => {
+        const box = root.querySelector('#aal-tag-suggestions');
+        const tagInput = root.querySelector('#aal-tags');
+        if (!box || !tagInput) return;
+        const list = CATEGORY_HASHTAGS[catVal] || CATEGORY_HASHTAGS['Tất cả'] || [];
+        box.innerHTML = list.map((tg) => `<button type="button" class="tool-hash-pill aal-tag-chip" data-tag="${escapeHtml(tg)}" style="cursor:pointer;">+ ${escapeHtml(tg)}</button>`).join('');
+        box.querySelectorAll('.aal-tag-chip').forEach((chip) => {
+          chip.addEventListener('click', () => {
+            const cur = tagInput.value.split(',').map((x) => x.trim()).filter(Boolean);
+            if (!cur.includes(chip.dataset.tag)) cur.push(chip.dataset.tag);
+            tagInput.value = cur.join(', ');
+          });
+        });
+      };
+      renderTagChips(initCat);
+
       // Dynamically sync placeholders whenever Admin switches category
       root.querySelector('#aal-category')?.addEventListener('change', (e) => {
         const h = getDomainHint(e.target.value);
@@ -339,6 +362,7 @@ export function openAdminAppLinkModal({ presetCategory = 'Giáo dục số', edi
         if (nameEl) nameEl.placeholder = h.name;
         if (urlEl) urlEl.placeholder = h.url;
         if (descEl) descEl.placeholder = h.desc;
+        renderTagChips(e.target.value);
       });
 
       // Live Video URL platform detection + direct video file upload (MP4/WebM)
@@ -529,6 +553,11 @@ export function openAdminAppLinkModal({ presetCategory = 'Giáo dục số', edi
 
         const finalVideoUrl = videoUrl || uploadedVideoMeta?.publicUrl || '';
         const finalAudioUrl = normalizeUrlInput(root.querySelector('#aal-audio')?.value) || uploadedAudioMeta?.publicUrl || '';
+        const parsedTags = (root.querySelector('#aal-tags')?.value || '')
+          .split(',')
+          .map((t) => t.trim())
+          .filter(Boolean)
+          .map((t) => (t.startsWith('#') ? t : `#${t}`));
         const nowIso = new Date().toISOString();
         const toolObj = {
           ...(editingTool || {}),
@@ -536,6 +565,7 @@ export function openAdminAppLinkModal({ presetCategory = 'Giáo dục số', edi
           name,
           category,
           desc,
+          tags: parsedTags,
           websiteUrl: mainUrl,
           externalUrl: mainUrl,
           aiStudioUrl: /aistudio\.google\.com/i.test(mainUrl) ? mainUrl : (editingTool?.aiStudioUrl || ''),

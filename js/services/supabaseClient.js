@@ -399,8 +399,8 @@ class SupabaseService {
             ...cloudCfg,
             paymentConfig: mergedPaymentConfig,
             membershipConfig: mergedMembershipConfig,
-            // Preserve Portal Cover Mode unless explicitly toggled in cloud settings
-            portalCoverMode: cloudCfg.portalCoverMode !== undefined ? cloudCfg.portalCoverMode : s.siteConfig.portalCoverMode,
+            // Keep upgraded Cover Hub (#sec-cover-hub + 6 UX upgrades) active by default unless explicitly toggled with portalCoverModeV2
+            portalCoverMode: cloudCfg.portalCoverModeV2 !== undefined ? Boolean(cloudCfg.portalCoverModeV2) : true,
             // Always preserve active cloudDbConfig so we never accidentally disconnect
             cloudDbConfig: s.siteConfig.cloudDbConfig
           };

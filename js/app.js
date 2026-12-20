@@ -26,6 +26,7 @@ import { adminNotifyService } from './services/notifyService.js';
 import { notificationFeed } from './services/notificationFeed.js';
 import { showToast, escapeHtml } from './utils/ui.js';
 import { undoManager } from './utils/undoManager.js';
+import { openFloatingZaloSupportModal } from './components/toolRequestModal.js';
 
 function parseHash() {
   const raw = (window.location.hash || '#trang-chu').slice(1);
@@ -186,7 +187,7 @@ function initGlobalControls() {
     window.location.hash = '#trang-chu';
   });
   document.getElementById('btn-quick-support')?.addEventListener('click', () => {
-    window.location.hash = '#huong-dan';
+    openFloatingZaloSupportModal();
   });
   document.getElementById('btn-scroll-top')?.addEventListener('click', () => {
     window.scrollTo({ top: 0, behavior: 'smooth' });

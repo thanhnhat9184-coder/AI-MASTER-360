@@ -1580,3 +1580,195 @@
   padding: 4px 9px;
   font-size: 13.5px;
 }
+
+
+/* ==========================================================================
+   NÂNG CẤP TRỌN BỘ 6 TÍNH NĂNG MỚI (2-TIER HASHTAG · LIVE AUTOCOMPLETE · VERIFIED CARDS)
+   ========================================================================== */
+
+/* Tier 2: #Hashtag Sub-Filter Bar */
+.hashtag-filter-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding-top: 8px;
+  border-top: 1px dashed var(--border-orange);
+}
+
+.hashtag-filter-label {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--orange-700);
+  margin-right: 2px;
+}
+
+.hashtag-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1.5px solid #FDBA74;
+  background: #FFF7ED;
+  color: #9A3412;
+  font-family: inherit;
+  font-size: 13.5px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.16s ease;
+}
+
+.hashtag-pill:hover {
+  background: #FFEDD5;
+  border-color: var(--orange-600);
+  color: #C2410C;
+}
+
+.hashtag-pill.active {
+  background: linear-gradient(135deg, #EA580C, #F59E0B);
+  border-color: #C2410C;
+  color: #FFFFFF;
+  box-shadow: 0 3px 10px rgba(234, 88, 12, 0.22);
+}
+
+/* Live Autocomplete Dropdown */
+.live-autocomplete-menu {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  right: 0;
+  z-index: 95;
+  background: #FFFFFF;
+  border: 2px solid var(--orange-500);
+  border-radius: 14px;
+  box-shadow: 0 14px 32px rgba(154, 52, 18, 0.18);
+  padding: 6px;
+  max-height: 360px;
+  overflow-y: auto;
+}
+
+.live-ac-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 8px 10px;
+  border: none;
+  border-radius: 10px;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+  font-family: inherit;
+  color: var(--text-primary);
+  transition: background 0.15s ease;
+}
+
+.live-ac-item:hover {
+  background: #FFF7ED;
+}
+
+.live-ac-ico {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: #FFEDD5;
+  border: 1px solid #FDBA74;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 18px;
+  flex-shrink: 0;
+  overflow: hidden;
+}
+
+.live-ac-ico img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.live-ac-body {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1;
+}
+
+.live-ac-body strong {
+  font-size: 15px;
+  color: var(--orange-700);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.live-ac-body small {
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+.live-ac-empty {
+  padding: 10px 12px;
+  font-size: 14.5px;
+  color: var(--text-secondary);
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+/* Uniform Card Polish, Verified Official Checkmark, Hashtag Chips & Real Open Stat */
+.tool-card {
+  height: 100%;
+}
+
+.tool-desc-clamp {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  min-height: 44px;
+}
+
+.tool-verified-dot {
+  position: absolute;
+  right: -4px;
+  bottom: -4px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #EA580C, #F59E0B);
+  color: #FFFFFF;
+  font-size: 11px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 2px solid #FFFFFF;
+  box-shadow: 0 2px 6px rgba(194, 65, 12, 0.35);
+}
+
+.tool-hash-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #FFFBEB;
+  border: 1px solid #FCD34D;
+  color: #92400E;
+  font-size: 12.5px;
+  font-weight: 700;
+}
+
+.tool-open-stat {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: #F5F5F4;
+  border: 1px solid #E7E5E4;
+  color: #57534E;
+  font-size: 12px;
+  font-weight: 700;
+}

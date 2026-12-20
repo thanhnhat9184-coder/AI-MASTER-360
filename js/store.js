@@ -295,6 +295,8 @@ const DEFAULT_STATE = {
   cart: [],
   courseProgress: {},
   customTools: [],
+  toolOpenCounts: {},
+  toolRequests: [],
   resourceTaxonomy: DEFAULT_RESOURCE_TAXONOMY,
   resources: DEFAULT_RESOURCES,
   prompts: DEFAULT_PROMPTS,
@@ -464,6 +466,9 @@ function loadState() {
       },
       analytics: { ...deepClone(DEFAULT_STATE.analytics), ...(parsed.analytics || {}) }
     };
+    if (parsed.siteConfig?.portalCoverModeV2 === undefined) {
+      merged.siteConfig.portalCoverMode = true;
+    }
     // Ensure newly added default prompts & dropdown links appear for existing sessions
     const existingPromptIds = new Set((merged.prompts || []).map((p) => p.id));
     DEFAULT_PROMPTS.forEach((p) => {
@@ -630,9 +635,13 @@ class AppStore {
     return this.state.favorites.some((f) => f.id === id);
   }
 
-  recordHistory(title, route, category = 'Chung') {
+  recordHistory(title, route, category = 'Chung', toolId = '') {
     this.update((s) => {
       s.analytics.toolLaunches = (s.analytics.toolLaunches || 0) + 1;
+      if (toolId) {
+        if (!s.toolOpenCounts || typeof s.toolOpenCounts !== 'object') s.toolOpenCounts = {};
+        s.toolOpenCounts[toolId] = Number(s.toolOpenCounts[toolId] || 0) + 1;
+      }
       s.history.unshift({
         id: 'h-' + Date.now(),
         title,
@@ -642,6 +651,31 @@ class AppStore {
       });
       if (s.history.length > 40) s.history.length = 40;
     });
+  }
+
+  getToolOpenCount(toolId) {
+    if (!toolId) return 0;
+    return Number(this.state.toolOpenCounts?.[toolId] || 0);
+  }
+
+  addToolRequest(req) {
+    const entry = {
+      id: 'req-' + Date.now(),
+      title: String(req.title || '').trim(),
+      category: String(req.category || 'Giáo dục số').trim(),
+      level: String(req.level || 'Tất cả cấp học').trim(),
+      detail: String(req.detail || '').trim(),
+      requester: String(req.requester || this.state.user?.name || 'Giáo viên / Khách').trim(),
+      contact: String(req.contact || this.state.user?.email || '').trim(),
+      status: 'Mới gửi',
+      createdAt: new Date().toLocaleString('vi-VN')
+    };
+    this.update((s) => {
+      if (!Array.isArray(s.toolRequests)) s.toolRequests = [];
+      s.toolRequests.unshift(entry);
+      if (s.toolRequests.length > 100) s.toolRequests.length = 100;
+    });
+    return entry;
   }
 
   recordPageView(route) {

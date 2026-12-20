@@ -5,9 +5,9 @@
 import { store } from '../store.js';
 import {
   FEATURED_ECOSYSTEM_TOOLS, TEACHER_AI_TOOLS, ADMIN_ASSISTANTS,
-  RANDOM_GAMES, REVIEW_GAMES, CLASSROOM_UTILITIES
+  RANDOM_GAMES, REVIEW_GAMES, CLASSROOM_UTILITIES, CATEGORY_HASHTAGS
 } from '../data/catalog.js';
-import { renderToolCard, bindToolCardEvents } from '../components/toolCard.js';
+import { renderToolCard, bindToolCardEvents, launchTool } from '../components/toolCard.js';
 import { escapeHtml, formatCurrency, copyToClipboard, showToast, launchFireworks, openModal } from '../utils/ui.js';
 import { iconSvg } from '../utils/icons.js';
 import { soundEngine } from '../utils/audio.js';
@@ -15,6 +15,7 @@ import { exportWordDoc } from '../utils/export.js';
 import { exportPlainDocx } from '../utils/docx.js';
 import { getPrimaryExternalLink, getItemVideoUrl, openQrModal, openVideoModal } from '../utils/portalMedia.js';
 import { openUpgradeModal } from '../components/pricingModal.js';
+import { openToolRequestModal } from '../components/toolRequestModal.js';
 import { normalizeLevelName } from '../data/resourceTaxonomy.js';
 import { isAppLinkAdmin, openAdminAppLinkModal } from '../components/domainAppHub.js';
 import { openResourceUploadModal } from '../components/resourceModals.js';
@@ -230,6 +231,8 @@ function bindLiveTrialSection(container) {
 
 function renderCoverPortalHome(container, state, publishedCustomTools) {
   let filterCat = 'Tất cả';
+  let filterTag = '';
+  let sortMode = 'popular'; // 'popular' | 'newest' | 'az'
   let searchQ = '';
   let showAllCoverItems = false;
   const { siteConfig, resources, announcements } = state;
@@ -239,7 +242,12 @@ function renderCoverPortalHome(container, state, publishedCustomTools) {
   const publishedRes = (resources || []).filter((r) => (r.status || 'published') === 'published');
   const countLvlRes = (lvl) => publishedRes.filter((r) => normalizeLevelName(r.level) === lvl).length;
 
-  // Build unified Link · QR · Video items from Admin-published customTools + Resources
+  const featuredBuiltinItems = FEATURED_ECOSYSTEM_TOOLS.map((ft) => ({
+    ...ft,
+    isBuiltin: true
+  }));
+
+  // Build unified Link · QR · Video items from Admin-published customTools + Built-in Ecosystem Tools + Resources
   const resourceCoverCards = publishedRes
     .map((r) => ({
       id: r.id,
@@ -248,6 +256,7 @@ function renderCoverPortalHome(container, state, publishedCustomTools) {
       category: 'Kho Học liệu & Video',
       level: r.level,
       format: r.format,
+      tags: [`#${normalizeLevelName(r.level) || 'Học liệu'}`, ...(r.videoUrl ? ['#Video bài giảng'] : [])],
       avatarUrl: r.coverUrl || './assets/images/logo.nhat.jpg',
       titleColor: '#C2410C',
       websiteUrl: r.links?.[0]?.url || (/^https?:\/\//i.test(r.url || '') ? r.url : ''),
@@ -261,7 +270,7 @@ function renderCoverPortalHome(container, state, publishedCustomTools) {
       isResource: true
     }));
 
-  const allCoverItems = [...publishedCustomTools, ...resourceCoverCards];
+  const allCoverItems = [...publishedCustomTools, ...featuredBuiltinItems, ...resourceCoverCards];
 
   const coverPillars = [
     {
@@ -359,12 +368,15 @@ function renderCoverPortalHome(container, state, publishedCustomTools) {
               ${escapeHtml(siteConfig.heroMessage || 'Cổng bìa tập trung toàn bộ đường dẫn ứng dụng AI, kho học liệu Google Drive, Video hướng dẫn và Mã QR truy cập nhanh cho giáo viên & cán bộ Việt Nam.')}
             </p>
 
-            <!-- KHUNG TÌM NHU CẦU 1 CHẠM ("HÔM NAY THẦY/CÔ CẦN TÌM GÌ?") -->
-            <form id="hero-intent-form" class="hero-intent-bar" role="search">
-              <span style="color:var(--orange-600);display:inline-flex;">${iconSvg('search', 18)}</span>
-              <input type="search" id="hero-intent-input" placeholder="Hôm nay Thầy/Cô cần tìm gì? (giáo án, đề thi, công văn A4, trò chơi...)" autocomplete="off" />
-              <button type="submit" class="btn btn-primary btn-sm" style="border-radius:11px;padding:8px 14px;">Tìm ngay</button>
-            </form>
+            <!-- KHUNG TÌM NHU CẦU 1 CHẠM + GỢI Ý TRỰC TIẾP (LIVE AUTOCOMPLETE) -->
+            <div style="position:relative;">
+              <form id="hero-intent-form" class="hero-intent-bar" role="search">
+                <span style="color:var(--orange-600);display:inline-flex;">${iconSvg('search', 18)}</span>
+                <input type="search" id="hero-intent-input" placeholder="Tìm nhanh: Năng lực số, SKKN, Hiệu trưởng, Đề 7991, Công văn A4, Vòng quay..." autocomplete="off" />
+                <button type="submit" class="btn btn-primary btn-sm" style="border-radius:11px;padding:8px 14px;">Tìm ngay</button>
+              </form>
+              <div id="hero-autocomplete" class="live-autocomplete-menu" style="display:none;" role="listbox" aria-label="Gợi ý tìm kiếm nhanh"></div>
+            </div>
 
             <!-- 4 NÚT CHỌN NHANH CẤP HỌC -->
             <div class="hero-level-pills" aria-label="Chọn nhanh cấp học">
@@ -513,12 +525,22 @@ function renderCoverPortalHome(container, state, publishedCustomTools) {
 
         <div class="filter-bar" style="flex-direction:column;align-items:stretch;gap:12px;">
           <div class="flex flex-wrap gap-2 items-center">
-            <div class="search-input-wrap" style="flex:1;min-width:240px;">
-              <input type="search" id="cover-search-input" class="form-control" placeholder="Tìm nhanh tên ứng dụng, link học liệu, video, mã QR, môn học..." />
+            <div class="search-input-wrap" style="flex:1;min-width:240px;position:relative;">
+              <input type="search" id="cover-search-input" class="form-control" placeholder="Tìm tên công cụ, #Năng lực số, #Hiệu trưởng, link học liệu, video, mã QR..." autocomplete="off" />
+              <div id="cover-autocomplete" class="live-autocomplete-menu" style="display:none;" role="listbox" aria-label="Gợi ý tìm kiếm kho công cụ"></div>
             </div>
-            <span id="cover-result-count" class="badge badge-featured" style="font-size:15px;padding:7px 14px;"></span>
+            <select id="cover-sort-sel" class="form-select" style="width:auto;min-width:165px;padding:7px 12px;font-size:14.5px;" aria-label="Sắp xếp công cụ">
+              <option value="popular">Sắp xếp: Phổ biến nhất</option>
+              <option value="newest">Sắp xếp: Mới nhất</option>
+              <option value="az">Sắp xếp: Tên A → Z</option>
+            </select>
+            <button type="button" id="cover-request-tool-btn" class="btn btn-gold btn-sm" style="white-space:nowrap;">💡 Đề xuất Công cụ mới</button>
+            <span id="cover-result-count" class="badge badge-featured" style="font-size:14.5px;padding:7px 12px;"></span>
           </div>
+          <!-- Tầng 1: Chuyên mục lớn -->
           <div id="cover-cat-pills" class="flex flex-wrap gap-1"></div>
+          <!-- Tầng 2: Thẻ #Hashtag theo vai trò & đầu việc -->
+          <div id="cover-tag-pills" class="hashtag-filter-bar"></div>
         </div>
 
         ${isAdmin && publishedCustomTools.length === 0 ? `
@@ -670,41 +692,98 @@ function renderCoverPortalHome(container, state, publishedCustomTools) {
     return tc.includes(cat.toLowerCase());
   }
 
+  function matchesCoverTag(item, tag) {
+    if (!tag) return true;
+    const itemTags = (Array.isArray(item.tags) ? item.tags : []).map((x) => x.toLowerCase());
+    if (itemTags.includes(tag.toLowerCase())) return true;
+    const kw = tag.replace(/^#/, '').toLowerCase();
+    const hay = `${item.name || ''} ${item.desc || ''} ${item.category || ''} ${item.level || ''} ${item.format || ''}`.toLowerCase();
+    return hay.includes(kw);
+  }
+
   function renderCoverHub() {
     const favCount = (store.getState().favorites || []).length;
     const pillsEl = container.querySelector('#cover-cat-pills');
+    const tagsEl = container.querySelector('#cover-tag-pills');
     const gridEl = container.querySelector('#cover-hub-grid');
     const countEl = container.querySelector('#cover-result-count');
 
     pillsEl.innerHTML = coverCategories.map((c) => {
-      const label = c === 'Yêu thích' ? `${iconSvg('heart', 14)} Yêu thích (${favCount})` : escapeHtml(c);
+      const label = c === 'Yêu thích' ? `${iconSvg('heart', 14)} Đã lưu (${favCount})` : escapeHtml(c);
       return `<button type="button" class="btn ${filterCat === c ? 'btn-primary' : 'btn-secondary'} btn-sm cover-cat-btn" data-cat="${escapeHtml(c)}">${label}</button>`;
     }).join('');
+
+    // Tier 2: Dynamic #Hashtag pills tailored to active category
+    const tagList = filterCat === 'Yêu thích'
+      ? []
+      : (CATEGORY_HASHTAGS[filterCat] || CATEGORY_HASHTAGS['Tất cả'] || []);
+    if (tagsEl) {
+      if (tagList.length) {
+        tagsEl.style.display = 'flex';
+        tagsEl.innerHTML = `
+          <span class="hashtag-filter-label">Lọc nhanh theo việc:</span>
+          <button type="button" class="hashtag-pill ${!filterTag ? 'active' : ''}" data-htag="">Tất cả thẻ</button>
+          ${tagList.map((tg) => `<button type="button" class="hashtag-pill ${filterTag === tg ? 'active' : ''}" data-htag="${escapeHtml(tg)}">${escapeHtml(tg)}</button>`).join('')}
+        `;
+        tagsEl.querySelectorAll('.hashtag-pill').forEach((tb) => {
+          tb.addEventListener('click', () => {
+            filterTag = tb.dataset.htag || '';
+            showAllCoverItems = false;
+            renderCoverHub();
+          });
+        });
+      } else {
+        tagsEl.style.display = 'none';
+        tagsEl.innerHTML = '';
+      }
+    }
 
     const q = searchQ.trim().toLowerCase();
     const list = allCoverItems.filter((it) => {
       const okCat = matchesCoverCat(it, filterCat);
-      const okQ = !q || `${it.name} ${it.desc} ${it.category || ''} ${it.format || ''} ${it.level || ''}`.toLowerCase().includes(q);
-      return okCat && okQ;
+      const okTag = matchesCoverTag(it, filterTag);
+      const tagsJoined = (Array.isArray(it.tags) ? it.tags.join(' ') : '');
+      const okQ = !q || `${it.name} ${it.desc} ${it.category || ''} ${it.format || ''} ${it.level || ''} ${tagsJoined}`.toLowerCase().includes(q);
+      return okCat && okTag && okQ;
     });
 
-    countEl.textContent = `Hiển thị ${list.length} mục Link · QR · Video`;
+    // Apply Sort mode
+    if (sortMode === 'az') {
+      list.sort((a, b) => (a.name || '').localeCompare(b.name || '', 'vi'));
+    } else if (sortMode === 'newest') {
+      list.sort((a, b) => String(b.updatedAt || b.createdAt || '').localeCompare(String(a.updatedAt || a.createdAt || '')));
+    } else {
+      // 'popular': sort by real recorded opens desc, then Admin custom tools & featured
+      list.sort((a, b) => {
+        const diff = store.getToolOpenCount(b.id) - store.getToolOpenCount(a.id);
+        if (diff !== 0) return diff;
+        const aScore = a.isBuiltin ? 1 : (a.isResource ? 0 : 2);
+        const bScore = b.isBuiltin ? 1 : (b.isResource ? 0 : 2);
+        return bScore - aScore;
+      });
+    }
+
+    countEl.textContent = `Hiển thị ${list.length} công cụ · Link · QR`;
 
     const moreWrap = container.querySelector('#cover-hub-more-wrap');
     if (!list.length) {
       gridEl.innerHTML = `
-        <div class="notice notice-warning" style="grid-column:1/-1;">
-          ${filterCat === 'Yêu thích'
-            ? 'Bạn chưa lưu mục yêu thích nào. Nhấn biểu tượng trái tim trên bất kỳ thẻ Link / Học liệu nào để lưu nhanh!'
-            : `Chưa có Link / Học liệu nào trong mục "${escapeHtml(filterCat)}"${q ? ` khớp với "${escapeHtml(searchQ)}"` : ''}. Quản trị viên có thể thêm mới ngay tại Cổng Quản trị (#quan-tri).`}
+        <div class="notice notice-warning" style="grid-column:1/-1;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
+          <div>
+            ${filterCat === 'Yêu thích'
+              ? 'Bạn chưa lưu mục yêu thích nào. Nhấn biểu tượng trái tim trên bất kỳ thẻ Công cụ / Học liệu nào để lưu nhanh!'
+              : `Chưa tìm thấy mục nào trong "${escapeHtml(filterCat)}"${filterTag ? ` với thẻ ${escapeHtml(filterTag)}` : ''}${q ? ` khớp với "${escapeHtml(searchQ)}"` : ''}. Bạn có thể bấm nút bên cạnh để đề xuất Admin cập nhật thêm!`}
+          </div>
+          <button type="button" class="btn btn-gold btn-sm cover-empty-req">💡 Đề xuất Công cụ mới</button>
         </div>
       `;
+      gridEl.querySelector('.cover-empty-req')?.addEventListener('click', () => openToolRequestModal(filterCat === 'Tất cả' ? 'Giáo dục số' : filterCat));
       if (moreWrap) moreWrap.innerHTML = '';
     } else {
       const limit = showAllCoverItems ? list.length : 8;
       gridEl.innerHTML = list.slice(0, limit).map((item) => {
         const cardHtml = renderToolCard(item);
-        if (!isAdmin) return cardHtml;
+        if (!isAdmin || item.isBuiltin) return cardHtml;
         return `
           <div class="domain-app-card-wrap">
             ${cardHtml}
@@ -784,8 +863,58 @@ function renderCoverPortalHome(container, state, publishedCustomTools) {
     pillsEl.querySelectorAll('.cover-cat-btn').forEach((b) => {
       b.addEventListener('click', () => {
         filterCat = b.dataset.cat;
+        filterTag = '';
         showAllCoverItems = false;
         renderCoverHub();
+      });
+    });
+  }
+
+  // Live Autocomplete Helper (simultaneously suggests top 6 items AND lets user filter grid)
+  function renderAutocomplete(menuEl, queryText) {
+    if (!menuEl) return;
+    const q = (queryText || '').trim().toLowerCase();
+    if (q.length < 1) {
+      menuEl.style.display = 'none';
+      menuEl.innerHTML = '';
+      return;
+    }
+    const hits = allCoverItems.filter((it) => {
+      const tagsJoined = (Array.isArray(it.tags) ? it.tags.join(' ') : '');
+      return `${it.name} ${it.desc} ${it.category || ''} ${tagsJoined}`.toLowerCase().includes(q);
+    }).slice(0, 6);
+
+    if (!hits.length) {
+      menuEl.style.display = 'block';
+      menuEl.innerHTML = `
+        <div class="live-ac-empty">
+          Không tìm thấy "${escapeHtml(queryText)}" — <button type="button" class="btn btn-gold btn-sm live-ac-req" style="margin-left:6px;padding:3px 9px;font-size:13px;">💡 Đề xuất Admin thêm công cụ này</button>
+        </div>
+      `;
+      menuEl.querySelector('.live-ac-req')?.addEventListener('click', () => {
+        menuEl.style.display = 'none';
+        openToolRequestModal('Giáo dục số');
+      });
+      return;
+    }
+
+    menuEl.style.display = 'block';
+    menuEl.innerHTML = hits.map((it) => `
+      <button type="button" class="live-ac-item" data-id="${escapeHtml(it.id)}" role="option">
+        <span class="live-ac-ico">${it.avatarUrl ? `<img src="${escapeHtml(it.avatarUrl)}" alt="" />` : (it.icon || '✨')}</span>
+        <span class="live-ac-body">
+          <strong>${escapeHtml(it.name)}</strong>
+          <small>${escapeHtml(it.category || 'Công cụ')} ${(Array.isArray(it.tags) && it.tags[0]) ? `· ${escapeHtml(it.tags[0])}` : ''}</small>
+        </span>
+        <span class="badge ${Number(it.price || 0) > 0 || it.accessType === 'paid' ? 'badge-pro' : 'badge-free'}" style="font-size:12px;">${Number(it.price || 0) > 0 || it.accessType === 'paid' ? 'Trả phí' : 'Miễn phí'}</span>
+      </button>
+    `).join('');
+
+    menuEl.querySelectorAll('.live-ac-item').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const found = allCoverItems.find((x) => x.id === btn.dataset.id);
+        menuEl.style.display = 'none';
+        if (found) launchTool(found);
       });
     });
   }
@@ -799,16 +928,51 @@ function renderCoverPortalHome(container, state, publishedCustomTools) {
     });
   });
 
+  container.querySelector('#cover-sort-sel')?.addEventListener('change', (e) => {
+    sortMode = e.target.value;
+    renderCoverHub();
+  });
+
+  container.querySelector('#cover-request-tool-btn')?.addEventListener('click', () => {
+    openToolRequestModal(filterCat === 'Tất cả' || filterCat === 'Yêu thích' ? 'Giáo dục số' : filterCat);
+  });
+
+  const heroInput = container.querySelector('#hero-intent-input');
+  const heroAc = container.querySelector('#hero-autocomplete');
+  const coverInput = container.querySelector('#cover-search-input');
+  const coverAc = container.querySelector('#cover-autocomplete');
+
+  heroInput?.addEventListener('input', (e) => {
+    const val = e.target.value;
+    renderAutocomplete(heroAc, val);
+    searchQ = val;
+    if (coverInput) coverInput.value = val;
+    renderCoverHub();
+  });
+
+  coverInput?.addEventListener('input', (e) => {
+    const val = e.target.value;
+    searchQ = val;
+    renderAutocomplete(coverAc, val);
+    renderCoverHub();
+  });
+
+  document.addEventListener('click', (e) => {
+    if (heroAc && !e.target.closest('#hero-intent-form') && !e.target.closest('#hero-autocomplete')) heroAc.style.display = 'none';
+    if (coverAc && !e.target.closest('#cover-search-input') && !e.target.closest('#cover-autocomplete')) coverAc.style.display = 'none';
+  });
+
   container.querySelector('#hero-intent-form')?.addEventListener('submit', (e) => {
     e.preventDefault();
-    const val = (container.querySelector('#hero-intent-input')?.value || '').trim();
+    if (heroAc) heroAc.style.display = 'none';
+    const val = (heroInput?.value || '').trim();
     if (!val) {
       container.querySelector('#sec-cover-hub')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
       return;
     }
     searchQ = val;
     filterCat = 'Tất cả';
-    const coverInput = container.querySelector('#cover-search-input');
+    filterTag = '';
     if (coverInput) coverInput.value = val;
     renderCoverHub();
     container.querySelector('#sec-cover-hub')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -843,15 +1007,11 @@ function renderCoverPortalHome(container, state, publishedCustomTools) {
     });
   });
 
-  container.querySelector('#cover-search-input')?.addEventListener('input', (e) => {
-    searchQ = e.target.value;
-    showAllCoverItems = false;
-    renderCoverHub();
-  });
-
   container.querySelectorAll('.cover-pillar-filter').forEach((btn) => {
     btn.addEventListener('click', () => {
       filterCat = btn.dataset.cat;
+      filterTag = '';
+      showAllCoverItems = false;
       renderCoverHub();
       container.querySelector('#sec-cover-hub')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     });

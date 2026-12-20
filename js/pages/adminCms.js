@@ -677,7 +677,10 @@ export function renderAdminCmsPage(container) {
 
     el.querySelector('#cms-toggle-cover-mode')?.addEventListener('click', async () => {
       const nextVal = !(store.getState().siteConfig?.portalCoverMode !== false);
-      store.update((s) => { s.siteConfig.portalCoverMode = nextVal; });
+      store.update((s) => {
+        s.siteConfig.portalCoverMode = nextVal;
+        s.siteConfig.portalCoverModeV2 = nextVal;
+      });
       try {
         await supabaseService.adminSaveSiteSettings();
         showToast(nextVal ? 'Đã bật Chế độ Website Bìa và đồng bộ lên Supabase!' : 'Đã chuyển sang Chế độ Đầy đủ và đồng bộ lên Supabase!', 'success');
@@ -2350,6 +2353,7 @@ create policy "Admin delete learning-resources" on storage.objects
       const s = store.getState();
       const cfg = adminNotifyService.getConfig();
       const alerts = s.adminAlerts || [];
+      const toolRequests = s.toolRequests || [];
       const filtered = filterType === 'all' ? alerts : alerts.filter((a) => a.type === filterType);
       const visitCnt = alerts.filter((a) => a.type === 'visit').length;
       const orderCnt = alerts.filter((a) => a.type === 'order_new').length;
@@ -2385,6 +2389,40 @@ create policy "Admin delete learning-resources" on storage.objects
           <div id="nf-test-res" class="mt-2"></div>
         </form>
 
+        <!-- HỘP ĐỀ XUẤT CÔNG CỤ / APP MỚI TỪ GIÁO VIÊN -->
+        <div class="card mb-3" style="border:2px solid #F59E0B;">
+          <div class="flex justify-between items-center flex-wrap gap-2 mb-2">
+            <h3 style="color:var(--orange-700);margin:0;">💡 Đề xuất Công cụ / Link App mới từ Giáo viên (${toolRequests.length})</h3>
+            <span class="badge badge-featured">Gợi ý ưu tiên cập nhật cho Admin</span>
+          </div>
+          ${toolRequests.length ? `
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead><tr><th>Công cụ đề xuất</th><th>Chuyên mục · Cấp</th><th>Người gửi</th><th>Trạng thái</th><th>Thao tác</th></tr></thead>
+                <tbody>
+                  ${toolRequests.map((rq) => `
+                    <tr>
+                      <td>
+                        <strong>${escapeHtml(rq.title)}</strong>
+                        <div class="text-muted" style="font-size:13.5px;">${escapeHtml(rq.detail)}</div>
+                      </td>
+                      <td><div>${escapeHtml(rq.category)}</div><small class="text-muted">${escapeHtml(rq.level)}</small></td>
+                      <td><div>${escapeHtml(rq.requester)}</div><small class="text-muted">${escapeHtml(rq.contact || rq.createdAt)}</small></td>
+                      <td><span class="badge ${rq.status === 'Đã cập nhật' ? 'badge-free' : 'badge-featured'}">${escapeHtml(rq.status)}</span></td>
+                      <td>
+                        <div class="flex gap-1 flex-wrap">
+                          <button type="button" class="btn btn-gold btn-sm trq-toggle-st" data-id="${escapeHtml(rq.id)}">${rq.status === 'Đã cập nhật' ? 'Mở lại' : '✓ Đã cập nhật'}</button>
+                          <button type="button" class="btn btn-danger btn-sm trq-del" data-id="${escapeHtml(rq.id)}">🗑️</button>
+                        </div>
+                      </td>
+                    </tr>
+                  `).join('')}
+                </tbody>
+              </table>
+            </div>
+          ` : '<p class="text-muted" style="margin:0;">Chưa có đề xuất công cụ mới nào từ giáo viên. Khi giáo viên bấm nút "💡 Đề xuất Công cụ mới" ngoài Trang chủ, yêu cầu sẽ hiển thị ngay tại đây.</p>'}
+        </div>
+
         <!-- NHẬT KÝ THÔNG BÁO THỜI GIAN THỰC -->
         <div class="card">
           <div class="flex justify-between items-center flex-wrap gap-2 mb-3">
@@ -2417,6 +2455,23 @@ create policy "Admin delete learning-resources" on storage.objects
           ` : '<p class="text-muted">Chưa có thông báo nào trong nhóm lọc này.</p>'}
         </div>
       `;
+
+      el.querySelectorAll('.trq-toggle-st').forEach((b) => {
+        b.addEventListener('click', () => {
+          store.update((st) => {
+            const rq = (st.toolRequests || []).find((x) => x.id === b.dataset.id);
+            if (rq) rq.status = rq.status === 'Đã cập nhật' ? 'Mới gửi' : 'Đã cập nhật';
+          });
+          draw();
+        });
+      });
+      el.querySelectorAll('.trq-del').forEach((b) => {
+        b.addEventListener('click', () => {
+          store.update((st) => { st.toolRequests = (st.toolRequests || []).filter((x) => x.id !== b.dataset.id); });
+          showToast('Đã xóa đề xuất công cụ.', 'info');
+          draw();
+        });
+      });
 
       el.querySelector('#cms-notify-cfg')?.addEventListener('submit', (e) => {
         e.preventDefault();

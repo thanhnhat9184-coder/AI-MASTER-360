@@ -21,7 +21,7 @@ export function renderEducationPage(container, params = {}) {
   let selectedToolId = params.tool || TEACHER_AI_TOOLS[0].id;
 
   const tabs = [
-    { id: 'assistant', label: '🤖 A. Trợ lý Giáo viên AI (15)' },
+    { id: 'assistant', label: `🤖 A. Trợ lý Giáo viên AI (${TEACHER_AI_TOOLS.length})` },
     { id: 'exam', label: '📝 B. Tạo Đề thi & CV 7991' },
     { id: 'slides', label: '📊 C. Bài giảng điện tử' },
     { id: 'preschool', label: '🧸 D. Góc Mầm non' },

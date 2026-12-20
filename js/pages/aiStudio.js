@@ -6,7 +6,7 @@
  * D. Chuyển đổi tài liệu & Xử lý ảnh trực tiếp trên trình duyệt (Nén/Đổi cỡ/Đổi định dạng ảnh, Ảnh từ chữ) + Trạng thái minh bạch cho OCR/Server
  */
 import { store } from '../store.js';
-import { AI_IMAGE_STYLES } from '../data/catalog.js';
+import { AI_IMAGE_STYLES, QUICK_PROMPT_PRESETS } from '../data/catalog.js';
 import { escapeHtml, showToast, copyToClipboard } from '../utils/ui.js';
 import { exportTextFile, exportWordDoc, downloadBlob } from '../utils/export.js';
 import { aiService, GEMINI_MODELS } from '../services/aiService.js';
@@ -104,7 +104,7 @@ export function renderAiStudioPage(container, params = {}) {
 
           <div id="live-proxy-wrap" class="form-group" style="${cfg.mode === 'proxy' ? '' : 'display:none;'}">
             <label class="form-label">URL Cloudflare Worker Proxy (tệp mẫu: <code>cloudflare-worker/ai-proxy-worker.js</code>)</label>
-            <input type="url" id="live-proxy-url" class="form-control" value="${escapeHtml(cfg.proxyUrl)}" placeholder="https://ai-master-360-proxy.yourname.workers.dev" />
+            <input type="text" id="live-proxy-url" class="form-control" value="${escapeHtml(cfg.proxyUrl)}" placeholder="https://ai-master-360-proxy.yourname.workers.dev" />
           </div>
 
           <div id="live-byok-wrap" class="form-group" style="${cfg.mode === 'byok' ? '' : 'display:none;'}">
@@ -125,16 +125,48 @@ export function renderAiStudioPage(container, params = {}) {
 
         <!-- Khung sinh nội dung AI trực tiếp -->
         <div class="card">
-          <h3 style="color:var(--orange-700);">2. Soạn thảo &amp; Hỏi đáp AI Trực tiếp ngay trong AI MASTER 360</h3>
+          <h3 style="color:var(--orange-700);">2. Soạn thảo &amp; Gợi ý Prompt 1 chạm ngay trong AI MASTER 360</h3>
+
+          <!-- Khung chọn nhanh Lĩnh vực + Cấp/Lớp + Chủ đề -->
+          <div class="card-soft mb-2" style="background:#FFF7ED;border:1.5px solid var(--border-orange);padding:12px;">
+            <div class="grid-3" style="gap:8px;margin-bottom:8px;">
+              <div>
+                <label class="form-label" style="font-size:13.5px;margin-bottom:3px;">Lĩnh vực gợi ý</label>
+                <select id="live-scaf-domain" class="form-select" style="font-size:14px;padding:6px 10px;">
+                  <option value="Giáo dục số">Giáo dục số (Năng lực số · Nhận xét HS)</option>
+                  <option value="Quản trị nhà trường">Quản trị Nhà trường (BGH · Kiểm định)</option>
+                  <option value="Hành chính">Hành chính – NĐ 30 (Công văn · Báo cáo)</option>
+                  <option value="Công cụ AI">Ngoại ngữ · Dịch học liệu · Slide/Video</option>
+                </select>
+              </div>
+              <div>
+                <label class="form-label" style="font-size:13.5px;margin-bottom:3px;">Chọn Lớp / Đối tượng</label>
+                <select id="live-scaf-grade" class="form-select" style="font-size:14px;padding:6px 10px;">
+                  <option>Mầm non (3–6 tuổi)</option>
+                  <option>Tiểu học (Lớp 1–5)</option>
+                  <option selected>THCS (Lớp 6–9)</option>
+                  <option>THPT (Lớp 10–12)</option>
+                  <option>Ban Giám hiệu / Cán bộ Hành chính</option>
+                </select>
+              </div>
+              <div>
+                <label class="form-label" style="font-size:13.5px;margin-bottom:3px;">Nhập Chủ đề / Bài học</label>
+                <input type="text" id="live-scaf-topic" class="form-control" style="font-size:14px;padding:6px 10px;" value="Tốc độ và đo tốc độ" placeholder="VD: Bảng nhân 6 / Kế hoạch học kỳ II..." />
+              </div>
+            </div>
+            <div id="live-scaf-cards" class="grid-2" style="gap:8px;"></div>
+          </div>
+
           <div class="flex flex-wrap gap-1 mb-2">
             ${presets.map((p, idx) => `<button type="button" class="btn btn-ghost btn-sm live-preset-btn" data-pidx="${idx}">${escapeHtml(p.label)}</button>`).join('')}
           </div>
           <div class="form-group">
-            <label class="form-label">Yêu cầu gửi tới Trợ lý AI Gemini</label>
-            <textarea id="live-prompt-in" class="form-textarea" style="min-height:110px;" placeholder="Nhập yêu cầu soạn giáo án, tạo đề thi, viết công văn, tổng hợp báo cáo...">${escapeHtml(presets[0].prompt)}</textarea>
+            <label class="form-label">Yêu cầu gửi tới Trợ lý AI Gemini (Có thể chỉnh sửa hoặc Sao chép dùng miễn phí)</label>
+            <textarea id="live-prompt-in" class="form-textarea" style="min-height:115px;" placeholder="Nhập yêu cầu soạn giáo án, tạo đề thi, viết công văn, tổng hợp báo cáo...">${escapeHtml(presets[0].prompt)}</textarea>
           </div>
           <div class="flex flex-wrap gap-2 mb-2">
             <button type="button" class="btn btn-primary" id="live-run-btn">✨ Gửi yêu cầu &amp; Sinh nội dung bằng AI</button>
+            <button type="button" class="btn btn-gold btn-sm" id="live-copy-prompt">📋 Sao chép Prompt</button>
             <button type="button" class="btn btn-secondary btn-sm" id="live-copy-out">Sao chép kết quả</button>
             <button type="button" class="btn btn-gold btn-sm" id="live-export-doc">Xuất Word (.doc)</button>
           </div>
@@ -187,6 +219,39 @@ export function renderAiStudioPage(container, params = {}) {
         if (testBox) { testBox.className = 'notice notice-warning'; testBox.textContent = res.message; }
         showToast(res.message, 'warning');
       }
+    });
+
+    const renderScaffoldCards = () => {
+      const dom = el.querySelector('#live-scaf-domain')?.value || 'Giáo dục số';
+      const cardsBox = el.querySelector('#live-scaf-cards');
+      if (!cardsBox) return;
+      const list = QUICK_PROMPT_PRESETS[dom] || QUICK_PROMPT_PRESETS['Giáo dục số'];
+      cardsBox.innerHTML = list.map((item, idx) => `
+        <button type="button" class="btn btn-secondary btn-sm live-scaf-pick" data-sidx="${idx}" style="text-align:left;justify-content:flex-start;flex-direction:column;align-items:flex-start;background:#FFFFFF;padding:8px 10px;">
+          <span class="tool-hash-pill" style="margin-bottom:3px;">${escapeHtml(item.badge)}</span>
+          <span style="font-weight:700;color:var(--orange-700);font-size:14px;">${escapeHtml(item.label)}</span>
+        </button>
+      `).join('');
+      cardsBox.querySelectorAll('.live-scaf-pick').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const pr = list[Number(btn.dataset.sidx)];
+          const g = el.querySelector('#live-scaf-grade')?.value || 'THCS (Lớp 6–9)';
+          const tp = (el.querySelector('#live-scaf-topic')?.value || 'Chủ đề bài dạy').trim();
+          const promptBox = el.querySelector('#live-prompt-in');
+          if (pr && promptBox) {
+            promptBox.value = pr.build(g, tp);
+            showToast(`Đã điền sẵn ${pr.label} — bấm Gửi hoặc Sao chép ngay!`, 'success', 2800);
+          }
+        });
+      });
+    };
+    el.querySelector('#live-scaf-domain')?.addEventListener('change', renderScaffoldCards);
+    renderScaffoldCards();
+
+    el.querySelector('#live-copy-prompt')?.addEventListener('click', () => {
+      const txt = (el.querySelector('#live-prompt-in')?.value || '').trim();
+      if (!txt) return showToast('Ô Prompt đang trống.', 'warning');
+      copyToClipboard(txt, 'Đã sao chép Prompt chuẩn vào bộ nhớ tạm!');
     });
 
     el.querySelectorAll('.live-preset-btn').forEach((b) => {

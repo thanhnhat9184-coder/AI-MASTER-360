@@ -17,10 +17,79 @@ export const TEACHER_AI_TOOLS = [
   { id: 'kh-giao-duc', name: 'Xây dựng kế hoạch giáo dục', icon: '📅', color: '#FFEDD5', level: 'Tất cả', desc: 'Lập kế hoạch giáo dục tổ chuyên môn và cá nhân theo năm học, học kỳ.' },
   { id: 'kh-chu-nhiem', name: 'Xây dựng kế hoạch chủ nhiệm', icon: '🏫', color: '#DCFCE7', level: 'Tất cả', desc: 'Kế hoạch công tác chủ nhiệm theo tháng, tuần, phối hợp gia đình – nhà trường.' },
   { id: 'viet-skkn', name: 'Viết Sáng kiến kinh nghiệm', icon: '🏅', color: '#FEF3C7', level: 'Tất cả', desc: 'Khung đề cương SKKN khoa học: Lý do, Thực trạng, Giải pháp, Hiệu quả & Minh chứng.' },
-  { id: 'nhan-xet-hs', name: 'Nhận xét học sinh', icon: '💬', color: '#E0E7FF', level: 'Tất cả', desc: 'Soạn lời nhận xét học bạ, sổ liên lạc nhân văn, khích lệ theo Thông tư hiện hành.' },
-  { id: 'kh-chuyen-mon', name: 'Xây dựng kế hoạch chuyên môn', icon: '📋', color: '#FCE7F3', level: 'Tất cả', desc: 'Kế hoạch sinh hoạt chuyên môn theo nghiên cứu bài học, thao giảng, dự giờ.' },
-  { id: 'tro-ly-da-nang', name: 'Trợ lý giáo viên đa năng', icon: '🤖', color: '#FFEDD5', level: 'Tất cả', desc: 'Hỗ trợ soạn kịch bản ngoại khóa, thư ngỏ phụ huynh, câu hỏi gợi mở và rubric.' }
+  { id: 'nhan-xet-hs', name: 'Nhận xét học sinh (TT 27 / TT 22)', icon: '💬', color: '#E0E7FF', level: 'Tất cả', tags: ['#Nhận xét HS', '#GV Chủ nhiệm'], desc: 'Soạn lời nhận xét học bạ, sổ liên lạc nhân văn, khích lệ theo Thông tư 27 (Tiểu học) & Thông tư 22 (THCS/THPT).' },
+  { id: 'kh-chuyen-mon', name: 'Xây dựng kế hoạch chuyên môn', icon: '📋', color: '#FCE7F3', level: 'Tất cả', tags: ['#Tổ trưởng CM', '#Hồ sơ GV'], desc: 'Kế hoạch sinh hoạt chuyên môn theo nghiên cứu bài học, thao giảng, dự giờ.' },
+  { id: 'ga-nang-luc-so', name: 'Tích hợp 6 miền Năng lực số vào Giáo án', icon: '💻', color: '#E0F2FE', level: 'Tất cả', tags: ['#Năng lực số', '#Giáo án 5512/2345'], desc: 'Lồng ghép 6 miền Năng lực số (Khai thác dữ liệu, Giao tiếp, Sáng tạo số, An toàn số, Giải quyết vấn đề, Ứng dụng AI) vào KHBD chuẩn GDPT 2018.' },
+  { id: 'hs-chuan-nghe-nghiep', name: 'Hồ sơ Chuẩn Nghề nghiệp GV & Minh chứng', icon: '📂', color: '#FEF3C7', level: 'Tất cả', tags: ['#Hồ sơ GV', '#Viết SKKN'], desc: 'Gợi ý tự đánh giá 5 tiêu chuẩn – 15 tiêu chí Chuẩn nghề nghiệp giáo viên kèm danh mục minh chứng thực tế.' },
+  { id: 'tra-cuu-quy-dinh', name: 'Tra cứu Quy định & Công văn Giáo dục', icon: '⚖️', color: '#FFEDD5', level: 'Tất cả', tags: ['#Tra cứu NĐ 30', '#Giáo án 5512/2345'], desc: 'Tra cứu nhanh trọng tâm CV 5512, CV 2345, CV 7991, TT 27/22, Nghị định 30 và đối chiếu cổng chính thức của Bộ GD&ĐT / vbpl.vn.' },
+  { id: 'ngoai-ngu-dich-thuat', name: 'Góc Ngoại ngữ & Dịch Học liệu Đa ngôn ngữ', icon: '🌍', color: '#DCFCE7', level: 'Tất cả', tags: ['#Ngoại ngữ & Dịch', '#Công cụ AI'], desc: 'Hỗ trợ soạn bài đọc hiểu, luyện giao tiếp, tạo phiếu từ vựng và dịch thuật học liệu (Anh · Nhật · Hàn · Trung · Pháp).' },
+  { id: 'tro-ly-da-nang', name: 'Trợ lý giáo viên đa năng', icon: '🤖', color: '#FFEDD5', level: 'Tất cả', tags: ['#Soạn bài AI', '#GV Chủ nhiệm'], desc: 'Hỗ trợ soạn kịch bản ngoại khóa, thư ngỏ phụ huynh, câu hỏi gợi mở và rubric.' }
 ];
+
+export const CATEGORY_HASHTAGS = {
+  'Tất cả': ['#Giáo án 5512/2345', '#Đề thi 7991', '#Năng lực số', '#Nhận xét HS', '#Viết SKKN', '#Hiệu trưởng', '#Công văn', '#Vòng quay', '#Ngoại ngữ & Dịch'],
+  'Giáo dục số': ['#Giáo án 5512/2345', '#Đề thi 7991', '#Năng lực số', '#Viết SKKN', '#Nhận xét HS', '#Hồ sơ GV', '#STEM/STEAM', '#Mầm non'],
+  'Hành chính': ['#Công văn', '#Tờ trình', '#Quyết định', '#Biên bản', '#Báo cáo', '#Tra cứu NĐ 30'],
+  'Hành chính – Văn phòng': ['#Công văn', '#Tờ trình', '#Quyết định', '#Biên bản', '#Báo cáo', '#Tra cứu NĐ 30'],
+  'Trợ lý Văn phòng AI': ['#Tham mưu VB', '#Tổng hợp Excel', '#Thư ký họp', '#Báo cáo', '#Tra cứu NĐ 30'],
+  'Quản trị nhà trường': ['#Hiệu trưởng', '#Phó HT', '#Tổ trưởng CM', '#GV Chủ nhiệm', '#Đoàn – Đội', '#Thư viện – TB', '#Kiểm định', '#Chi bộ'],
+  'Công cụ AI': ['#Soạn bài AI', '#Tạo ảnh & Video', '#Ngoại ngữ & Dịch', '#Năng lực số', '#Prompt mẫu'],
+  'Trò chơi & Tiện ích': ['#Vòng quay', '#Ôn tập lớp', '#Quản lý lớp', '#HTML ngoại tuyến'],
+  'Trò chơi giáo dục': ['#Vòng quay', '#Ôn tập lớp', '#HTML ngoại tuyến'],
+  'Tiện ích lớp học': ['#Quản lý lớp', '#Vòng quay', '#GV Chủ nhiệm'],
+  'Kho Học liệu & Video': ['#Mầm non', '#Tiểu học', '#THCS', '#THPT', '#Video bài giảng']
+};
+
+export const QUICK_PROMPT_PRESETS = {
+  'Giáo dục số': [
+    {
+      label: 'Mẫu 1: Giáo án tích hợp 6 miền Năng lực số',
+      badge: '#Năng lực số',
+      build: (grade, topic) => `Bạn là chuyên gia giáo dục phổ thông Việt Nam. Hãy soạn Kế hoạch bài dạy chuẩn GDPT 2018 (CV 5512/2345) cho:\n- Lớp / Độ tuổi: ${grade}\n- Chủ đề / Tên bài học: ${topic}\nYêu cầu bắt buộc:\n1. Nêu rõ Mục tiêu kiến thức, năng lực, phẩm chất và chỉ rõ 2–3 năng lực thuộc 6 miền Năng lực số được tích hợp trong bài.\n2. Thiết kế 4 hoạt động (Khởi động – Hình thành kiến thức – Luyện tập – Vận dụng) sinh động, có sản phẩm học tập cụ thể.\n3. Kèm 01 Phiếu học tập ngắn gọn và tiêu chí đánh giá.`
+    },
+    {
+      label: 'Mẫu 2: Nhận xét học sinh theo TT 27 / TT 22',
+      badge: '#Nhận xét HS',
+      build: (grade, topic) => `Đóng vai giáo viên tận tâm, chuẩn mực. Hãy viết 10 mẫu lời nhận xét học bạ / sổ liên lạc nhân văn, khích lệ, không trùng lặp cho học sinh ${grade} về nội dung: "${topic}".\nPhân thành 3 mức độ:\n- 4 mẫu cho học sinh Hoàn thành tốt / Tốt\n- 4 mẫu cho học sinh Hoàn thành / Khá – Đạt\n- 2 mẫu góp ý tích cực, hướng dẫn cải thiện cho học sinh cần cố gắng thêm.`
+    }
+  ],
+  'Quản trị nhà trường': [
+    {
+      label: 'Mẫu 1: Kế hoạch công tác / Sinh hoạt chuyên môn',
+      badge: '#Hiệu trưởng',
+      build: (grade, topic) => `Bạn là chuyên gia Quản trị nhà trường Việt Nam. Hãy lập dự thảo Kế hoạch triển khai "${topic}" cho khối/tổ ${grade}.\nCấu trúc rõ ràng: I. Mục đích, yêu cầu; II. Nội dung và giải pháp trọng tâm; III. Bảng phân công nhiệm vụ (Đầu việc – Người phụ trách – Thời hạn – Sản phẩm); IV. Tổ chức thực hiện. Để trống [số hiệu, tên trường] để đơn vị tự điền.`
+    },
+    {
+      label: 'Mẫu 2: Hồ sơ Chuẩn nghề nghiệp & Kiểm định',
+      badge: '#Kiểm định',
+      build: (grade, topic) => `Hãy lập bảng gợi ý tự đánh giá và danh mục minh chứng thực tế cho nội dung "${topic}" (áp dụng tại ${grade}), trình bày gồm 4 cột: Tiêu chí – Mức độ đạt – Minh chứng thực tế cần chuẩn bị – Gợi ý khắc phục điểm tồn tại.`
+    }
+  ],
+  'Hành chính': [
+    {
+      label: 'Mẫu 1: Công văn / Tờ trình chuẩn Nghị định 30',
+      badge: '#Công văn',
+      build: (grade, topic) => `Đóng vai chuyên viên văn phòng hành chính công vụ Việt Nam. Hãy soạn dự thảo văn bản hành chính chuẩn Nghị định 30/2020/NĐ-CP về việc: "${topic}" (phạm vi: ${grade}).\nYêu cầu văn phong trang trọng, súc tích, không tự bịa số hiệu hay căn cứ pháp lý (đặt trong ngoặc vuông [ ] để đơn vị đối chiếu trên vbpl.vn).`
+    },
+    {
+      label: 'Mẫu 2: Báo cáo tổng hợp & Kiến nghị',
+      badge: '#Báo cáo',
+      build: (grade, topic) => `Hãy dựng khung Báo cáo kết quả thực hiện "${topic}" (${grade}) gồm: 1. Đặc điểm tình hình; 2. Kết quả đạt được (để sẵn khung bảng số liệu trống); 3. Tồn tại, hạn chế và nguyên nhân; 4. Phương hướng nhiệm vụ tới và Kiến nghị.`
+    }
+  ],
+  'Công cụ AI': [
+    {
+      label: 'Mẫu 1: Dịch & Chuyển thể học liệu Ngoại ngữ',
+      badge: '#Ngoại ngữ & Dịch',
+      build: (grade, topic) => `Bạn là giáo viên ngoại ngữ giàu kinh nghiệm. Với chủ đề "${topic}" dành cho trình độ ${grade}, hãy tạo:\n1. Đoạn hội thoại / bài đọc ngắn song ngữ (Tiếng Anh – Tiếng Việt).\n2. 10 từ vựng trọng tâm kèm phiên âm và câu ví dụ dễ nhớ.\n3. 5 câu hỏi trắc nghiệm hiểu bài kèm đáp án giải thích.`
+    },
+    {
+      label: 'Mẫu 2: Kịch bản Slide / Video bài giảng sinh động',
+      badge: '#Tạo ảnh & Video',
+      build: (grade, topic) => `Hãy lập kịch bản bài giảng trực quan 6 phần cho chủ đề "${topic}" (${grade}). Mỗi phần ghi rõ: Tiêu đề ngắn (<10 từ), 3 ý chính dễ chiếu lên bảng, gợi ý hình ảnh minh họa 3D thân thiện và 1 câu hỏi tương tác với lớp.`
+    }
+  ]
+};
 
 export const EXAM_TOOLS = [
   'Tạo đề kiểm tra theo yêu cầu',
@@ -456,6 +525,46 @@ export const DEFAULT_PROMPTS = [
     desc: 'Tổng hợp nhiều báo cáo đơn vị thành 1 báo cáo chung có gắn nhãn nguồn kiểm tra, tách rõ khó khăn & kiến nghị.',
     guide: 'Dán lần lượt từng báo cáo kèm tên đơn vị rõ ràng.',
     prompt: 'Hãy tổng hợp các báo cáo nguồn dưới đây thành 01 Báo cáo tổng hợp chung gồm 4 phần: (I) Kết quả nổi bật, (II) Bảng tổng hợp số liệu (ghi rõ [Nguồn: Tên đơn vị] bên cạnh từng chỉ tiêu, không tự suy đoán số thiếu), (III) Khó khăn, vướng mắc theo nhóm vấn đề, (IV) Đề xuất, kiến nghị phân theo thẩm quyền giải quyết.\n\n[Dán các báo cáo đơn vị tại đây]'
+  },
+  {
+    id: 'pr-13',
+    name: 'Skill Tích hợp 6 miền Năng lực số vào Kế hoạch bài dạy',
+    category: 'Skill Giáo dục',
+    version: 'v1.0',
+    isPaid: false,
+    desc: 'Bổ sung mục tiêu & hoạt động phát triển 6 miền Năng lực số cho học sinh ngay trong giáo án GDPT 2018.',
+    guide: 'Nhập cấp học, môn học và tên bài học vào dấu ngoặc vuông.',
+    prompt: 'Bạn là chuyên gia Chuyển đổi số Giáo dục. Hãy tích hợp khung 6 miền Năng lực số (1. Khai thác dữ liệu & thông tin; 2. Giao tiếp & hợp tác số; 3. Sáng tạo nội dung số; 4. An toàn số; 5. Giải quyết vấn đề; 6. Ứng dụng AI có trách nhiệm) vào Kế hoạch bài dạy môn [Môn học], lớp [Lớp], bài “[Tên bài học]”.\nXuất rõ: (a) Các biểu hiện năng lực số phù hợp lứa tuổi; (b) 2 hoạt động học tập có ứng dụng công cụ số miễn phí; (c) Tiêu chí đánh giá sản phẩm số của học sinh.'
+  },
+  {
+    id: 'pr-14',
+    name: 'Skill Nhận xét Học sinh tự động (Chuẩn TT 27 & TT 22)',
+    category: 'Skill Giáo dục',
+    version: 'v1.0',
+    isPaid: false,
+    desc: 'Viết lời nhận xét học bạ, sổ liên lạc nhân văn, phân hóa theo mức độ hoàn thành và phẩm chất.',
+    guide: 'Nhập cấp học, môn học/năng lực và số lượng mẫu cần tạo.',
+    prompt: 'Hãy viết [15] câu nhận xét học bạ chuẩn Thông tư [27 (Tiểu học) / 22 (THCS–THPT)] cho môn [Tên môn / Công tác chủ nhiệm], lớp [Lớp].\nYêu cầu: Giọng văn sư phạm ấm áp, cụ thể, không sáo rỗng, chia đều cho 3 nhóm (Hoàn thành tốt/Tốt – Hoàn thành/Khá Đạt – Cần cố gắng kèm lời động viên thiết thực).'
+  },
+  {
+    id: 'pr-15',
+    name: 'Skill Hồ sơ Chuẩn Nghề nghiệp Giáo viên & Trợ lý Chức danh',
+    category: 'Skill Quản lý',
+    version: 'v1.0',
+    isPaid: false,
+    desc: 'Hỗ trợ tự đánh giá Chuẩn nghề nghiệp GV và soạn hồ sơ Hiệu trưởng, Tổ trưởng CM, Đoàn–Đội, Chi bộ.',
+    guide: 'Chọn đúng vai trò và tiêu chuẩn cần xây dựng hồ sơ.',
+    prompt: 'Đóng vai chuyên gia quản lý giáo dục. Hãy lập khung hồ sơ và danh mục minh chứng thực tế cho vai trò [Giáo viên bộ môn / GV Chủ nhiệm / Tổ trưởng CM / Hiệu trưởng / Tổng phụ trách Đội / Bí thư Chi bộ] về nội dung “[Tên tiêu chuẩn / nhiệm vụ]”. Trình bày rõ: Mục tiêu – Công việc triển khai – Minh chứng lưu hồ sơ – Cách tự đánh giá khách quan.'
+  },
+  {
+    id: 'pr-16',
+    name: 'Skill Ngoại ngữ & Dịch Học liệu Đa ngôn ngữ (Anh · Nhật · Hàn · Trung · Pháp)',
+    category: 'Skill Ngoại ngữ',
+    version: 'v1.0',
+    isPaid: false,
+    desc: 'Biên soạn bài đọc song ngữ, luyện phát âm/giao tiếp và dịch thuật học liệu giữ đúng thuật ngữ sư phạm.',
+    guide: 'Nhập ngôn ngữ đích, trình độ học sinh và chủ đề bài học.',
+    prompt: 'Bạn là giảng viên ngôn ngữ [Tiếng Anh / Nhật / Hàn / Trung / Pháp]. Với chủ đề “[Chủ đề]” cho học sinh trình độ [A1/A2/B1/Lớp...], hãy biên soạn:\n1. Đoạn hội thoại hoặc bài đọc ngắn song ngữ kèm bản dịch tự nhiên.\n2. Bảng 12 từ vựng/mẫu câu trọng tâm (Từ – Phiên âm – Nghĩa – Ví dụ).\n3. 5 câu luyện tập giao tiếp & trắc nghiệm kèm đáp án.'
   }
 ];
 
@@ -483,14 +592,19 @@ export const DEFAULT_PRODUCTS = [
 export const DEFAULT_ANNOUNCEMENTS = [];
 
 export const FEATURED_ECOSYSTEM_TOOLS = [
-  { id: 'ft-lesson', name: 'Trợ lý Soạn Giáo án AI', category: 'Giáo dục số', icon: '📘', color: '#FFEDD5', desc: 'Soạn giáo án Mầm non, Tiểu học, THCS, THPT, STEM và giáo án 2 cột, xuất Word ngay.', badges: ['Miễn phí', 'Nổi bật'], mode: 'browser', route: '#giao-duc-so?tab=assistant' },
-  { id: 'ft-exam', name: 'Tạo Đề thi CV 7991 & Đảo đề', category: 'Giáo dục số', icon: '📝', color: '#DBEAFE', desc: 'Lập ma trận, bảng đặc tả, kiểm tra tổng điểm 10, đảo câu hỏi & đáp án chuẩn xác.', badges: ['Miễn phí', 'Mới'], mode: 'browser', route: '#giao-duc-so?tab=exam' },
-  { id: 'ft-nd30', name: 'Soạn Văn bản chuẩn NĐ 30 (2 cột A4)', category: 'Hành chính – Văn phòng', icon: '🏛️', color: '#FEF3C7', desc: '22 loại văn bản hành chính xem trước khổ A4 thời gian thực, xuất Word & In chuẩn.', badges: ['Miễn phí', 'Nổi bật'], mode: 'browser', route: '#hanh-chinh?tab=editor' },
-  { id: 'ft-games', name: 'Thư viện 40 Trò chơi Giáo dục', category: 'Trò chơi giáo dục', icon: '🎡', color: '#DCFCE7', desc: 'Vòng quay, Đua vịt, Rung chuông vàng, Bức tranh bí ẩn... Tải file HTML chơi ngoại tuyến.', badges: ['Miễn phí', 'Nổi bật'], mode: 'browser', route: '#tro-choi' },
-  { id: 'ft-classroom', name: '21+ Tiện ích Lớp học mở là dùng', category: 'Tiện ích lớp học', icon: '⏱️', color: '#FCE7F3', desc: 'Đồng hồ đếm ngược, chia nhóm, bảng viết, đèn giao thông, mã QR, phiếu khen thưởng.', badges: ['Miễn phí'], mode: 'browser', route: '#tien-ich-lop-hoc' },
-  { id: 'ft-video', name: 'Studio Kịch bản & Storyboard Video AI', category: 'Công cụ AI', icon: '🎬', color: '#F3E8FF', desc: 'Chia cảnh tự động, đồng nhất nhân vật, tạo prompt ảnh/video và mở Google Flow/Veo.', badges: ['Mới', 'Nâng cao'], mode: 'manual-ai', route: '#cong-cu-ai?tab=video' },
-  { id: 'ft-meeting', name: 'Thư ký Cuộc họp & Biên bản A4', category: 'Hành chính – Văn phòng', icon: '🎙️', color: '#E0F2FE', desc: 'Ghi chú nội dung, giao việc có hạn chót, hỗ trợ giọng nói trình duyệt và xuất Biên bản.', badges: ['Miễn phí'], mode: 'browser', route: '#hanh-chinh?tab=meeting' },
-  { id: 'ft-office-pro', name: 'Trợ lý Văn phòng AI (10 công cụ nội bộ)', category: 'Trợ lý Văn phòng AI', icon: '🎯', color: '#FEF3C7', desc: 'Tham mưu văn bản 7 bước, chấm điểm & hoàn thiện (/100), gộp bảng Excel/CSV, PDF/Scan sang Word, kho mẫu & hồ sơ pháp lý.', badges: ['Miễn phí', 'Nổi bật'], mode: 'browser', route: '#tro-ly-van-phong-ai' },
-  { id: 'ft-school-admin', name: 'Quản trị Nhà trường số (BGH & Văn thư)', category: 'Quản trị nhà trường', icon: '🏫', color: '#DCFCE7', desc: 'Lịch công tác tuần, phân công nhiệm vụ tổ chuyên môn, sổ công văn đi–đến, kiểm định & dự giờ.', badges: ['Miễn phí', 'Mới'], mode: 'browser', route: '#quan-tri-nha-truong' },
-  { id: 'ft-homeroom', name: 'Sổ Giáo viên Chủ nhiệm & Sơ đồ lớp', category: 'Giáo dục số', icon: '🏫', color: '#CCFBF1', desc: 'Quản lý học sinh bảo mật cục bộ, điểm danh, thi đua, sơ đồ chỗ ngồi và xuất Excel.', badges: ['Miễn phí', 'Mới'], mode: 'browser', route: '#giao-duc-so?tab=homeroom' }
+  { id: 'ft-lesson', name: 'Trợ lý Soạn Giáo án AI', category: 'Giáo dục số', icon: '📘', color: '#FFEDD5', tags: ['#Giáo án 5512/2345', '#Mầm non', '#STEM/STEAM'], desc: 'Soạn giáo án Mầm non, Tiểu học, THCS, THPT, STEM và giáo án 2 cột, xuất Word ngay.', badges: ['Miễn phí', 'Nổi bật'], mode: 'browser', route: '#giao-duc-so?tab=assistant' },
+  { id: 'ft-digital-comp', name: 'Tích hợp 6 miền Năng lực số vào Giáo án', category: 'Giáo dục số', icon: '💻', color: '#E0F2FE', tags: ['#Năng lực số', '#Giáo án 5512/2345'], desc: 'Lồng ghép 6 miền Năng lực số & khung ứng dụng AI an toàn trực tiếp vào Kế hoạch bài dạy GDPT 2018.', badges: ['Miễn phí', 'Mới'], mode: 'browser', route: '#giao-duc-so?tab=assistant&tool=ga-nang-luc-so' },
+  { id: 'ft-student-eval', name: 'Nhận xét Học sinh tự động (TT 27 / TT 22)', category: 'Giáo dục số', icon: '💬', color: '#E0E7FF', tags: ['#Nhận xét HS', '#GV Chủ nhiệm'], desc: 'Soạn lời nhận xét học bạ & sổ liên lạc nhân văn, phân hóa theo mức độ hoàn thành chuẩn Thông tư 27 & 22.', badges: ['Miễn phí', 'Mới'], mode: 'browser', route: '#giao-duc-so?tab=assistant&tool=nhan-xet-hs' },
+  { id: 'ft-exam', name: 'Tạo Đề thi CV 7991 & Đảo đề', category: 'Giáo dục số', icon: '📝', color: '#DBEAFE', tags: ['#Đề thi 7991', '#Giáo án 5512/2345'], desc: 'Lập ma trận, bảng đặc tả, kiểm tra tổng điểm 10, đảo câu hỏi & đáp án chuẩn xác.', badges: ['Miễn phí', 'Mới'], mode: 'browser', route: '#giao-duc-so?tab=exam' },
+  { id: 'ft-teacher-std', name: 'Hồ sơ Chuẩn Nghề nghiệp GV & SKKN', category: 'Giáo dục số', icon: '📂', color: '#FEF3C7', tags: ['#Hồ sơ GV', '#Viết SKKN'], desc: 'Xây dựng đề cương SKKN thực tiễn và bảng minh chứng 15 tiêu chí Chuẩn nghề nghiệp giáo viên.', badges: ['Miễn phí', 'Mới'], mode: 'browser', route: '#giao-duc-so?tab=assistant&tool=hs-chuan-nghe-nghiep' },
+  { id: 'ft-nd30', name: 'Soạn Văn bản chuẩn NĐ 30 (2 cột A4)', category: 'Hành chính – Văn phòng', icon: '🏛️', color: '#FEF3C7', tags: ['#Công văn', '#Tờ trình', '#Quyết định', '#Tra cứu NĐ 30'], desc: '22 loại văn bản hành chính xem trước khổ A4 thời gian thực, xuất Word & In chuẩn.', badges: ['Miễn phí', 'Nổi bật'], mode: 'browser', route: '#hanh-chinh?tab=editor' },
+  { id: 'ft-policy-lookup', name: 'Tra cứu Quy định & Công văn Giáo dục', category: 'Hành chính – Văn phòng', icon: '⚖️', color: '#FFEDD5', tags: ['#Tra cứu NĐ 30', '#Giáo án 5512/2345'], desc: 'Tra cứu nhanh CV 5512, CV 2345, CV 7991, TT 27/22, NĐ 30 và cổng văn bản chính thức Bộ GD&ĐT / vbpl.vn.', badges: ['Miễn phí', 'Mới'], mode: 'browser', route: '#hanh-chinh?tab=legal' },
+  { id: 'ft-games', name: 'Thư viện 40 Trò chơi Giáo dục', category: 'Trò chơi giáo dục', icon: '🎡', color: '#DCFCE7', tags: ['#Vòng quay', '#Ôn tập lớp', '#HTML ngoại tuyến'], desc: 'Vòng quay, Đua vịt, Rung chuông vàng, Bức tranh bí ẩn... Tải file HTML chơi ngoại tuyến.', badges: ['Miễn phí', 'Nổi bật'], mode: 'browser', route: '#tro-choi' },
+  { id: 'ft-classroom', name: '21+ Tiện ích Lớp học mở là dùng', category: 'Tiện ích lớp học', icon: '⏱️', color: '#FCE7F3', tags: ['#Quản lý lớp', '#Vòng quay'], desc: 'Đồng hồ đếm ngược, chia nhóm, bảng viết, đèn giao thông, mã QR, phiếu khen thưởng.', badges: ['Miễn phí'], mode: 'browser', route: '#tien-ich-lop-hoc' },
+  { id: 'ft-lang-hub', name: 'Góc Ngoại ngữ & Dịch Học liệu Đa ngôn ngữ', category: 'Công cụ AI', icon: '🌍', color: '#DCFCE7', tags: ['#Ngoại ngữ & Dịch', '#Soạn bài AI', '#Prompt mẫu'], desc: 'Biên soạn hội thoại song ngữ, từ vựng, bài đọc và dịch học liệu (Anh · Nhật · Hàn · Trung · Pháp).', badges: ['Miễn phí', 'Mới'], mode: 'manual-ai', route: '#cong-cu-ai' },
+  { id: 'ft-video', name: 'Studio Kịch bản & Storyboard Video AI', category: 'Công cụ AI', icon: '🎬', color: '#F3E8FF', tags: ['#Tạo ảnh & Video', '#Soạn bài AI'], desc: 'Chia cảnh tự động, đồng nhất nhân vật, tạo prompt ảnh/video và mở Google Flow/Veo.', badges: ['Mới', 'Nâng cao'], mode: 'manual-ai', route: '#cong-cu-ai?tab=video' },
+  { id: 'ft-meeting', name: 'Thư ký Cuộc họp & Biên bản A4', category: 'Hành chính – Văn phòng', icon: '🎙️', color: '#E0F2FE', tags: ['#Biên bản', '#Thư ký họp'], desc: 'Ghi chú nội dung, giao việc có hạn chót, hỗ trợ giọng nói trình duyệt và xuất Biên bản.', badges: ['Miễn phí'], mode: 'browser', route: '#hanh-chinh?tab=meeting' },
+  { id: 'ft-office-pro', name: 'Trợ lý Văn phòng AI (10 công cụ nội bộ)', category: 'Trợ lý Văn phòng AI', icon: '🎯', color: '#FEF3C7', tags: ['#Tham mưu VB', '#Tổng hợp Excel', '#Báo cáo'], desc: 'Tham mưu văn bản 7 bước, chấm điểm & hoàn thiện (/100), gộp bảng Excel/CSV, PDF/Scan sang Word, kho mẫu & hồ sơ pháp lý.', badges: ['Miễn phí', 'Nổi bật'], mode: 'browser', route: '#tro-ly-van-phong-ai' },
+  { id: 'ft-school-admin', name: 'Quản trị Nhà trường theo Chức danh (BGH · CM · Đoàn · Chi bộ)', category: 'Quản trị nhà trường', icon: '🏫', color: '#DCFCE7', tags: ['#Hiệu trưởng', '#Phó HT', '#Tổ trưởng CM', '#Đoàn – Đội', '#Thư viện – TB', '#Kiểm định', '#Chi bộ'], desc: 'Lịch công tác tuần, phân công nhiệm vụ tổ chuyên môn, sổ công văn đi–đến, hồ sơ kiểm định, dự giờ & thi đua.', badges: ['Miễn phí', 'Nổi bật'], mode: 'browser', route: '#quan-tri-nha-truong' },
+  { id: 'ft-homeroom', name: 'Sổ Giáo viên Chủ nhiệm & Sơ đồ lớp', category: 'Giáo dục số', icon: '🏫', color: '#CCFBF1', tags: ['#GV Chủ nhiệm', '#Nhận xét HS'], desc: 'Quản lý học sinh bảo mật cục bộ, điểm danh, thi đua, sơ đồ chỗ ngồi và xuất Excel.', badges: ['Miễn phí', 'Mới'], mode: 'browser', route: '#giao-duc-so?tab=homeroom' }
 ];

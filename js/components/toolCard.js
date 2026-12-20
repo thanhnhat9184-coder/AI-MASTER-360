@@ -6,6 +6,7 @@ import { escapeHtml, copyToClipboard, openModal, showToast } from '../utils/ui.j
 import { iconSvg, getToolSvgName } from '../utils/icons.js';
 import { openUpgradeModal } from './pricingModal.js';
 import { getPrimaryExternalLink, getItemVideoUrl, hasItemGuideVideo, getVideoEmbedInfo, getItemAudioUrl, hasItemAudio, openQrModal, openVideoModal, openAudioModal } from '../utils/portalMedia.js';
+import { QUICK_PROMPT_PRESETS } from '../data/catalog.js';
 
 export function getModeBadgeHtml(mode) {
   switch (mode) {
@@ -105,24 +106,31 @@ export function renderToolCard(tool) {
   const hasAudio = hasItemAudio(tool);
   const hasQr = Boolean(extLink || tool.qrImageUrl);
   const startLabel = extLink ? 'Mở Link' : (isSignedIn ? 'Bắt đầu' : 'Dùng thử');
+  const openCount = store.getToolOpenCount(tool.id);
+  const tagChips = (Array.isArray(tool.tags) ? tool.tags : []).slice(0, 2);
 
   return `
     <article class="tool-card" data-tool-id="${escapeHtml(tool.id)}">
       <div>
         <div class="tool-card-top">
-          <div class="tool-icon-box" style="background:${escapeHtml(bg)};color:#C2410C;overflow:hidden;">
-            ${tool.avatarUrl ? `<img src="${escapeHtml(tool.avatarUrl)}" alt="${escapeHtml(tool.name)}" style="width:100%;height:100%;object-fit:cover;" />` : iconSvg(svgName, 26)}
+          <div class="tool-icon-wrap" style="position:relative;flex-shrink:0;">
+            <div class="tool-icon-box" style="background:${escapeHtml(bg)};color:#C2410C;overflow:hidden;">
+              ${tool.avatarUrl ? `<img src="${escapeHtml(tool.avatarUrl)}" alt="${escapeHtml(tool.name)}" style="width:100%;height:100%;object-fit:cover;" />` : iconSvg(svgName, 26)}
+            </div>
+            <span class="tool-verified-dot" title="Xác thực chính chủ AI MASTER 360" aria-label="Xác thực chính chủ">✓</span>
           </div>
           <div class="tool-badges">${badgesHtml}${priceTag}</div>
         </div>
         <h3 class="tool-title" ${titleStyle}>${escapeHtml(tool.name)}</h3>
-        <p class="tool-desc">${escapeHtml(tool.desc)}</p>
+        <p class="tool-desc tool-desc-clamp">${escapeHtml(tool.desc)}</p>
         <div class="tool-meta-line">
           ${getModeBadgeHtml(tool.mode || (extLink ? 'external' : 'browser'))}
           ${tool.category ? `<span class="badge" style="background:var(--surface-alt);color:var(--text-muted);border:1px solid var(--border-subtle);">${escapeHtml(tool.category)}</span>` : ''}
+          ${tagChips.map((tg) => `<span class="tool-hash-pill">${escapeHtml(tg)}</span>`).join('')}
           ${hasVideo ? `<span class="badge badge-featured">${iconSvg('video', 12)} ${escapeHtml(vidInfo?.label || 'Video hướng dẫn')}</span>` : ''}
           ${hasAudio ? `<span class="badge badge-new">${iconSvg('volume2', 12)} Âm thanh</span>` : ''}
           ${hasQr ? `<span class="badge badge-free">${iconSvg('qrCode', 12)} Mã QR</span>` : ''}
+          ${openCount > 0 ? `<span class="tool-open-stat" title="Số lượt mở thực tế trên thiết bị này">👁 ${openCount} lượt mở</span>` : ''}
         </div>
       </div>
       <div class="tool-actions">
@@ -221,14 +229,44 @@ export function bindToolCardEvents(container, toolList, onFavoriteChange) {
             `}
           </div>
 
+          <!-- KHUNG GỢI Ý NHANH 1 CHẠM (CHỌN LỚP + CHỦ ĐỀ + 2 MẪU GỢI Ý) -->
+          <div class="card-soft mt-3" style="border:1.5px solid var(--border-orange);background:#FFF7ED;">
+            <div class="flex justify-between items-center flex-wrap gap-2 mb-2">
+              <strong style="color:var(--orange-700);font-size:16px;">⚡ Khung Gợi ý Prompt 1 chạm (Không cần tự nghĩ câu lệnh)</strong>
+              <span class="badge badge-free">Miễn phí · Dùng ngay với AI</span>
+            </div>
+            <div class="grid-2 mb-2">
+              <div class="form-group" style="margin-bottom:0;">
+                <label class="form-label" style="font-size:14px;">Chọn Cấp học / Đối tượng</label>
+                <select id="tg-grade" class="form-select" style="font-size:14.5px;">
+                  <option>Mầm non (3–6 tuổi)</option>
+                  <option>Tiểu học (Lớp 1–5)</option>
+                  <option selected>THCS (Lớp 6–9)</option>
+                  <option>THPT (Lớp 10–12)</option>
+                  <option>Ban Giám hiệu / Hành chính nhà trường</option>
+                </select>
+              </div>
+              <div class="form-group" style="margin-bottom:0;">
+                <label class="form-label" style="font-size:14px;">Nhập Chủ đề / Tên bài học</label>
+                <input type="text" id="tg-topic" class="form-control" style="font-size:14.5px;" value="${escapeHtml(tool.name)}" placeholder="VD: Tốc độ chuyển động / Kế hoạch học kỳ II..." />
+              </div>
+            </div>
+            <div class="grid-2 mb-2" id="tg-preset-cards"></div>
+            <textarea id="tg-prompt-out" class="form-textarea" style="min-height:86px;font-size:14.5px;background:#FFFFFF;" placeholder="Bấm chọn 1 trong 2 mẫu phía trên để tạo nhanh câu lệnh chuẩn..."></textarea>
+            <div class="flex flex-wrap gap-2 mt-1">
+              <button type="button" class="btn btn-gold btn-sm" id="tg-copy-gen">${iconSvg('copy', 14)} Sao chép Prompt vừa tạo</button>
+              <a href="https://gemini.google.com/" target="_blank" rel="noopener noreferrer" class="btn btn-secondary btn-sm">${iconSvg('external', 14)} Dán sang Gemini</a>
+            </div>
+          </div>
+
           ${tool.promptText ? `
-            <div class="form-group">
+            <div class="form-group mt-2">
               <label class="form-label">Nội dung Prompt đi kèm</label>
               <textarea class="form-textarea" style="min-height:90px;" readonly>${escapeHtml(tool.promptText)}</textarea>
               <button type="button" class="btn btn-secondary btn-sm mt-1" id="modal-copy-tool-prompt">${iconSvg('copy', 14)} Sao chép Prompt</button>
             </div>
           ` : ''}
-          ${links.length ? `<div class="flex flex-wrap gap-2 mb-2">${links.map((l) => `<a href="${escapeHtml(l.url)}" target="_blank" rel="noopener noreferrer" class="btn btn-gold btn-sm">${iconSvg('external', 14)} ${l.label}</a>`).join('')}</div>` : ''}
+          ${links.length ? `<div class="flex flex-wrap gap-2 mb-2 mt-2">${links.map((l) => `<a href="${escapeHtml(l.url)}" target="_blank" rel="noopener noreferrer" class="btn btn-gold btn-sm">${iconSvg('external', 14)} ${l.label}</a>`).join('')}</div>` : ''}
           ${tool.resourceFileName ? `<p class="text-muted"><strong>Tệp học liệu đính kèm:</strong> ${escapeHtml(tool.resourceFileName)}</p>` : ''}
 
           <div class="flex gap-2 mt-3 flex-wrap">
@@ -238,6 +276,45 @@ export function bindToolCardEvents(container, toolList, onFavoriteChange) {
           </div>
         `,
         onMount: (root, close) => {
+          const catStr = `${tool.category || ''} ${tool.name || ''}`.toLowerCase();
+          const presetKey = catStr.includes('quản trị') || catStr.includes('hiệu trưởng') ? 'Quản trị nhà trường'
+            : (catStr.includes('hành chính') || catStr.includes('văn bản') || catStr.includes('công văn') || catStr.includes('văn phòng') ? 'Hành chính'
+              : (catStr.includes('ngoại ngữ') || catStr.includes('video') || catStr.includes('công cụ ai') ? 'Công cụ AI' : 'Giáo dục số'));
+          const presets = QUICK_PROMPT_PRESETS[presetKey] || QUICK_PROMPT_PRESETS['Giáo dục số'];
+          const cardsWrap = root.querySelector('#tg-preset-cards');
+          const outBox = root.querySelector('#tg-prompt-out');
+          const gradeSel = root.querySelector('#tg-grade');
+          const topicIn = root.querySelector('#tg-topic');
+
+          const applyPreset = (idx) => {
+            const pr = presets[idx] || presets[0];
+            if (!pr || !outBox) return;
+            const g = gradeSel?.value || 'THCS (Lớp 6–9)';
+            const tp = (topicIn?.value || tool.name || 'Chủ đề bài dạy').trim();
+            outBox.value = pr.build(g, tp);
+          };
+
+          if (cardsWrap) {
+            cardsWrap.innerHTML = presets.map((pr, i) => `
+              <button type="button" class="btn btn-secondary btn-sm tg-preset-btn" data-pidx="${i}" style="text-align:left;justify-content:flex-start;flex-direction:column;align-items:flex-start;padding:8px 10px;background:#FFFFFF;">
+                <span class="tool-hash-pill" style="margin-bottom:3px;">${escapeHtml(pr.badge)}</span>
+                <span style="font-weight:700;color:var(--orange-700);font-size:14px;">${escapeHtml(pr.label)}</span>
+              </button>
+            `).join('');
+            cardsWrap.querySelectorAll('.tg-preset-btn').forEach((pb) => {
+              pb.addEventListener('click', () => {
+                applyPreset(Number(pb.dataset.pidx));
+                showToast('Đã tạo nhanh Prompt mẫu — bạn có thể chỉnh sửa hoặc Sao chép ngay!', 'success', 2600);
+              });
+            });
+            applyPreset(0);
+          }
+
+          root.querySelector('#tg-copy-gen')?.addEventListener('click', () => {
+            const txt = (outBox?.value || '').trim();
+            if (!txt) return showToast('Vui lòng chọn 1 mẫu gợi ý trước.', 'warning');
+            copyToClipboard(txt, 'Đã sao chép Prompt gợi ý vào bộ nhớ tạm!');
+          });
           root.querySelector('#modal-launch-tool-btn')?.addEventListener('click', () => {
             close();
             launchTool(tool);
@@ -294,7 +371,7 @@ export function launchTool(tool) {
     showToast(`Trải nghiệm miễn phí: còn ${trialCheck.status.remaining}/${trialCheck.status.limit} lượt mở công cụ. Nâng cấp Gói Năm hoặc Vĩnh viễn để dùng không giới hạn.`, 'info', 4200);
   }
 
-  store.recordHistory(tool.name, tool.route || tool.externalUrl || '#trang-chu', tool.category || 'Công cụ');
+  store.recordHistory(tool.name, tool.route || tool.externalUrl || '#trang-chu', tool.category || 'Công cụ', tool.id || '');
 
   if (tool.toolKind === 'html-file' && tool.htmlContent) {
     openModal({
